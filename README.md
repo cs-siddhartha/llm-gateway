@@ -4,15 +4,13 @@ A small Python gateway for sending chat requests to OpenAI, Anthropic, and Gemin
 
 ## Setup
 
-Install the dependencies.
-
 ```sh
-python3 -m pip install requests python-dotenv
+uv sync
 ```
 
-Set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` in `.env` for the providers you use. If `.env` is missing, copy `.env.example` to `.env` first. Git ignores `.env`.
-
 ## Usage
+
+`uv run demo.py`.
 
 ```python
 from llm_gateway import generate
@@ -24,7 +22,15 @@ print(generate("anthropic", "claude-haiku-4-5", messages)["text"])
 print(generate("gemini", "gemini-3.6-flash", messages, max_tokens=1024)["text"])
 ```
 
-Each call returns a dictionary with `provider`, `model`, and `text`.
+
+## Lint and format
+
+Pre-commit runs Ruff through `uv`. To run Ruff manually, use:
+
+```sh
+uv run ruff check .
+uv run ruff format .
+```
 
 ## Reference
 
