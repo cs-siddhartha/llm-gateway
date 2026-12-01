@@ -58,12 +58,15 @@ def _call_anthropic(model, messages, max_tokens):
     if system_text:
         payload["system"] = system_text
 
-    response = requests.post(
-        constants.ANTHROPIC_URL,
-        headers=headers,
-        json=payload,
-        timeout=constants.DEFAULT_TIMEOUT,
-    )
+    try:
+        response = requests.post(
+            constants.ANTHROPIC_URL,
+            headers=headers,
+            json=payload,
+            timeout=constants.DEFAULT_TIMEOUT,
+        )
+    except requests.Timeout as exc:
+        raise LLMGatewayError("Anthropic request timed out.") from exc
 
     if response.status_code != 200:
         raise LLMGatewayError("Anthropic API error: " + response.text)
