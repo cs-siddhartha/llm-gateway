@@ -24,7 +24,7 @@ print(
 print(
     generate(
         provider="gemini",
-        model="gemini-3.6-flash",
+        model="gemini-4-hydrogen",
         messages=messages,
         max_tokens=1024,
     )["text"]

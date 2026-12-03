@@ -8,6 +8,8 @@ A small Python gateway for sending chat requests to OpenAI, Anthropic, and Gemin
 uv sync
 ```
 
+For Gemini, set `GEMINI_API_KEY` in `.env` using an [AI Studio API key](https://aistudio.google.com/apikey).
+
 ## Usage
 
 `uv run demo.py`.
@@ -19,9 +21,12 @@ messages = [{"role": "user", "content": "Explain what an API is in one sentence.
 
 print(generate("openai", "gpt-4o-mini", messages)["text"])
 print(generate("anthropic", "claude-haiku-4-5", messages)["text"])
-print(generate("gemini", "gemini-3.6-flash", messages, max_tokens=1024)["text"])
+print(generate("gemini", "gemini-4-hydrogen", messages, max_tokens=1024)["text"])
 ```
 
+## Provider code
+
+`llm_gateway.py` routes requests to `core/providers/anthropic/`, `core/providers/openai/`, and `core/providers/gemini/`. Gemini uses the [Interactions API](https://aistudio.google.com/docs/get-started).
 
 ## Lint and format
 
