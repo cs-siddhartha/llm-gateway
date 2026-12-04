@@ -31,6 +31,8 @@ The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `c
 
 `fallbacks` accepts an ordered list of model aliases. When an attempt returns HTTP `429` or `503`, the gateway tries the next target. `fast` defaults to Gemini. Pass `fallbacks=[]` to disable that default for a call. The response identifies the provider and model that answered.
 
+Successful text replies are cached in memory for the life of the process, including replies from fallback targets. A cache entry belongs to the provider and model that answered. Each request follows its routing order and checks the cache for each target it reaches.
+
 ## Provider code
 
 `llm_gateway.py` routes requests to `core/providers/anthropic/`, `core/providers/openai/`, and `core/providers/gemini/`. Gemini uses the [Interactions API](https://aistudio.google.com/docs/get-started).

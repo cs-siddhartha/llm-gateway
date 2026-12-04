@@ -4,6 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import constants
+from core.cache import cache_provider_attempts
 from core.errors import LLMGatewayError
 from core.fallback import run_with_fallbacks
 from core.providers import anthropic, gemini, openai
@@ -28,6 +29,7 @@ def generate(
 
     targets = resolve_targets(provider, model, fallbacks)
     attempt = partial(_generate_for_provider, messages=messages, max_tokens=max_tokens)
+    attempt = cache_provider_attempts(attempt, messages=messages, max_tokens=max_tokens)
     return run_with_fallbacks(targets, attempt)
 
 
