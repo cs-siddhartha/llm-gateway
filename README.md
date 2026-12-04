@@ -12,17 +12,18 @@ For Gemini, set `GEMINI_API_KEY` in `.env` using an [AI Studio API key](https://
 
 ## Usage
 
-`uv run demo.py`.
+Run `uv run demo.py` with all three provider keys set. Pass a model alias to let the router choose the provider, or pass a provider and model ID directly.
 
 ```python
 from llm_gateway import generate
 
 messages = [{"role": "user", "content": "Explain what an API is in one sentence."}]
 
-print(generate("openai", "gpt-4o-mini", messages)["text"])
-print(generate("anthropic", "claude-haiku-4-5", messages)["text"])
-print(generate("gemini", "gemini-4-hydrogen", messages, max_tokens=1024)["text"])
+print(generate(model="fast", messages=messages, max_tokens=1024)["text"])
+print(generate("openai", "gpt-6-luna", messages, max_tokens=1024)["text"])
 ```
+
+The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `core/router.py`.
 
 ## Provider code
 
