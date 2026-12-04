@@ -1,45 +1,34 @@
+from functools import partial
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 import constants
-from core.errors import LLMGatewayError, ProviderHTTPError
+from core.errors import LLMGatewayError
+from core.fallback import run_with_fallbacks
 from core.providers import anthropic, gemini, openai
-from core.router import FALLBACK_HTTP_STATUSES, MODEL_FALLBACKS, resolve_model
+from core.router import resolve_targets
 
 load_dotenv(Path(__file__).with_name(".env"))
 
 
 def generate(
-    provider=None, model=None, messages=None, max_tokens=constants.DEFAULT_MAX_TOKENS
+    provider=None,
+    model=None,
+    messages=None,
+    max_tokens=constants.DEFAULT_MAX_TOKENS,
+    *,
+    fallbacks: list[str] | tuple[str, ...] | None = None,
 ):
-    """Generate a reply using a model alias or an explicit provider and model ID."""
+    """Generate a reply and optionally try backup model aliases in order."""
     if not isinstance(model, str) or not model.strip():
         raise LLMGatewayError("A model alias or model ID is required.")
     if messages is None:
         raise LLMGatewayError("Messages are required.")
 
-    fallback_alias = None
-    if provider is None:
-        fallback_alias = MODEL_FALLBACKS.get(model)
-        provider, model = resolve_model(model)
-    else:
-        provider = provider.strip().lower()
-
-    try:
-        return _generate_for_provider(provider, model, messages, max_tokens)
-    except ProviderHTTPError as exc:
-        if fallback_alias is None or exc.status_code not in FALLBACK_HTTP_STATUSES:
-            raise
-        primary_error = exc
-
-    provider, model = resolve_model(fallback_alias)
-    try:
-        return _generate_for_provider(provider, model, messages, max_tokens)
-    except LLMGatewayError as exc:
-        raise LLMGatewayError(
-            f"Primary request failed: {primary_error} Fallback failed: {exc}"
-        ) from exc
+    targets = resolve_targets(provider, model, fallbacks)
+    attempt = partial(_generate_for_provider, messages=messages, max_tokens=max_tokens)
+    return run_with_fallbacks(targets, attempt)
 
 
 def _generate_for_provider(provider, model, messages, max_tokens):

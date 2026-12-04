@@ -19,13 +19,17 @@ from llm_gateway import generate
 
 messages = [{"role": "user", "content": "Explain what an API is in one sentence."}]
 
-print(generate(model="fast", messages=messages, max_tokens=1024)["text"])
+print(
+    generate(model="fast", messages=messages, max_tokens=1024, fallbacks=["gemini"])[
+        "text"
+    ]
+)
 print(generate("openai", "gpt-6-luna", messages, max_tokens=1024)["text"])
 ```
 
 The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `core/router.py`.
 
-`fast` tries Gemini once when OpenAI returns HTTP `429` or `503`. The response identifies the provider and model that answered. Explicit provider calls go straight to the requested provider.
+`fallbacks` accepts an ordered list of model aliases. When an attempt returns HTTP `429` or `503`, the gateway tries the next target. `fast` defaults to Gemini. Pass `fallbacks=[]` to disable that default for a call. The response identifies the provider and model that answered.
 
 ## Provider code
 

@@ -16,7 +16,15 @@ def generate_text(model, messages, max_tokens):
         "anthropic-version": constants.ANTHROPIC_VERSION,
         "Content-Type": "application/json",
     }
+    payload = _build_payload(model, messages, max_tokens)
+    data = post_json(
+        "Anthropic", constants.ANTHROPIC_URL, headers=headers, payload=payload
+    )
+    return _extract_text(data)
 
+
+def _build_payload(model, messages, max_tokens):
+    """Move system instructions into the Anthropic Messages payload."""
     system_text = None
     non_system_messages = []
     for msg in messages:
@@ -33,10 +41,11 @@ def generate_text(model, messages, max_tokens):
     if system_text:
         payload["system"] = system_text
 
-    data = post_json(
-        "Anthropic", constants.ANTHROPIC_URL, headers=headers, payload=payload
-    )
+    return payload
 
+
+def _extract_text(data):
+    """Read the first text block and preserve valid replies without text."""
     try:
         content = data["content"]
         if not isinstance(content, list):
