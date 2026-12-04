@@ -1,9 +1,8 @@
 import os
 
-import requests
-
 import constants
 from core.errors import LLMGatewayError
+from core.providers.http import post_json
 
 
 def generate_text(model, messages, max_tokens):
@@ -41,24 +40,17 @@ def generate_text(model, messages, max_tokens):
     if system_messages:
         payload["system_instruction"] = "\n\n".join(system_messages)
 
-    try:
-        response = requests.post(
-            constants.GEMINI_INTERACTIONS_URL,
-            headers={
-                "x-goog-api-key": api_key,
-                "Api-Revision": constants.GEMINI_API_REVISION,
-            },
-            json=payload,
-            timeout=constants.DEFAULT_TIMEOUT,
-        )
-    except requests.RequestException as exc:
-        raise LLMGatewayError("Gemini request failed.") from exc
-
-    if response.status_code != 200:
-        raise LLMGatewayError(f"Gemini API error (HTTP {response.status_code}).")
+    interaction = post_json(
+        "Gemini",
+        constants.GEMINI_INTERACTIONS_URL,
+        headers={
+            "x-goog-api-key": api_key,
+            "Api-Revision": constants.GEMINI_API_REVISION,
+        },
+        payload=payload,
+    )
 
     try:
-        interaction = response.json()
         status = interaction["status"]
         if status not in {"completed", "incomplete"}:
             raise LLMGatewayError(f"Gemini interaction ended with status {status!r}.")
@@ -73,5 +65,5 @@ def generate_text(model, messages, max_tokens):
             )
             or None
         )
-    except (ValueError, AttributeError, KeyError, TypeError) as exc:
+    except (KeyError, TypeError) as exc:
         raise LLMGatewayError("Invalid Gemini response.") from exc

@@ -1,9 +1,8 @@
 import os
 
-import requests
-
 import constants
 from core.errors import LLMGatewayError
+from core.providers.http import post_json
 
 
 def generate_text(model, messages, max_tokens):
@@ -34,20 +33,19 @@ def generate_text(model, messages, max_tokens):
     if system_text:
         payload["system"] = system_text
 
+    data = post_json(
+        "Anthropic", constants.ANTHROPIC_URL, headers=headers, payload=payload
+    )
+
     try:
-        response = requests.post(
-            constants.ANTHROPIC_URL,
-            headers=headers,
-            json=payload,
-            timeout=constants.DEFAULT_TIMEOUT,
+        content = data["content"]
+        if not isinstance(content, list):
+            raise LLMGatewayError("Invalid Anthropic response.")
+        text = next(
+            (block["text"] for block in content if block["type"] == "text"), None
         )
-    except requests.Timeout as exc:
-        raise LLMGatewayError("Anthropic request timed out.") from exc
-
-    if response.status_code != 200:
-        raise LLMGatewayError("Anthropic API error: " + response.text)
-
-    data = response.json()
-    content = data.get("content", [])
-    text_block = next((block for block in content if block.get("type") == "text"), None)
-    return text_block.get("text") if text_block else None
+    except (KeyError, TypeError) as exc:
+        raise LLMGatewayError("Invalid Anthropic response.") from exc
+    if text is not None and not isinstance(text, str):
+        raise LLMGatewayError("Invalid Anthropic response.")
+    return text

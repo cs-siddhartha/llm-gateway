@@ -25,6 +25,8 @@ print(generate("openai", "gpt-6-luna", messages, max_tokens=1024)["text"])
 
 The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `core/router.py`.
 
+`fast` tries Gemini once when OpenAI returns HTTP `429` or `503`. The response identifies the provider and model that answered. Explicit provider calls go straight to the requested provider.
+
 ## Provider code
 
 `llm_gateway.py` routes requests to `core/providers/anthropic/`, `core/providers/openai/`, and `core/providers/gemini/`. Gemini uses the [Interactions API](https://aistudio.google.com/docs/get-started).
