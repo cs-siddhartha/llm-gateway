@@ -20,6 +20,7 @@ def generate(
     max_tokens=constants.DEFAULT_MAX_TOKENS,
     *,
     fallbacks: list[str] | tuple[str, ...] | None = None,
+    cache: bool = True,
 ):
     """Generate a reply and optionally try backup model aliases in order."""
     if not isinstance(model, str) or not model.strip():
@@ -29,7 +30,10 @@ def generate(
 
     targets = resolve_targets(provider, model, fallbacks)
     attempt = partial(_generate_for_provider, messages=messages, max_tokens=max_tokens)
-    attempt = cache_provider_attempts(attempt, messages=messages, max_tokens=max_tokens)
+    if cache:
+        attempt = cache_provider_attempts(
+            attempt, messages=messages, max_tokens=max_tokens
+        )
     return run_with_fallbacks(targets, attempt)
 
 

@@ -31,7 +31,9 @@ The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `c
 
 `fallbacks` accepts an ordered list of model aliases. When an attempt returns HTTP `429` or `503`, the gateway tries the next target. `fast` defaults to Gemini. Pass `fallbacks=[]` to disable that default for a call. The response identifies the provider and model that answered.
 
-Successful text replies are cached in memory for the life of the process, including replies from fallback targets. A cache entry belongs to the provider and model that answered. Each request follows its routing order and checks the cache for each target it reaches.
+Successful text replies are cached in memory for five minutes, including replies from fallback targets. A cache entry belongs to the provider and model that answered. Each request follows its routing order and checks the cache for each target it reaches. An expired entry is removed when looked up.
+
+The cache holds up to 100 replies and evicts the oldest entry when full. Pass `cache=False` to `generate()` to skip cache reads and writes for the whole call, including fallbacks.
 
 ## Provider code
 

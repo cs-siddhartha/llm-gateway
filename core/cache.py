@@ -1,6 +1,12 @@
 import json
+from threading import Lock
+from time import monotonic
 
-_cached_replies: dict[tuple[str, str, str], dict[str, str | None]] = {}
+CACHE_TTL_SECONDS = 300
+MAX_CACHE_ENTRIES = 100
+
+_cached_replies: dict[tuple[str, str, str], tuple[float, dict[str, str | None]]] = {}
+_cache_lock = Lock()
 
 
 def cache_provider_attempts(attempt, *, messages, max_tokens):
@@ -20,11 +26,35 @@ def cache_provider_attempts(attempt, *, messages, max_tokens):
 
 def _get_or_store_reply(key, attempt, provider, model):
     """Return a cached reply or save a fresh text reply for this request."""
-    cached_reply = _cached_replies.get(key)
+    cached_reply = _get_cached_reply(key)
     if cached_reply is not None:
-        return cached_reply.copy()
+        return cached_reply
 
     reply = attempt(provider, model)
     if isinstance(reply["text"], str):
-        _cached_replies[key] = reply.copy()
+        _store_reply(key, reply)
     return reply
+
+
+def _get_cached_reply(key):
+    """Return a fresh cached reply and remove expired entries on lookup."""
+    with _cache_lock:
+        entry = _cached_replies.get(key)
+        if entry is None:
+            return None
+
+        expires_at, reply = entry
+        if monotonic() < expires_at:
+            return reply.copy()
+
+        del _cached_replies[key]
+        return None
+
+
+def _store_reply(key, reply):
+    """Save a reply and evict the oldest entry when the cache reaches its limit."""
+    with _cache_lock:
+        _cached_replies.pop(key, None)
+        _cached_replies[key] = (monotonic() + CACHE_TTL_SECONDS, reply.copy())
+        if len(_cached_replies) > MAX_CACHE_ENTRIES:
+            del _cached_replies[next(iter(_cached_replies))]
