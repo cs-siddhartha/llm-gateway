@@ -13,7 +13,7 @@ from core.router import resolve_targets
 load_dotenv(Path(__file__).with_name(".env"))
 
 
-def generate(
+def chat(
     provider=None,
     model=None,
     messages=None,
@@ -35,6 +35,10 @@ def generate(
             attempt, messages=messages, max_tokens=max_tokens
         )
     return run_with_fallbacks(targets, attempt)
+
+
+# Preserve the original entry point for callers that already import it.
+generate = chat
 
 
 def _generate_for_provider(provider, model, messages, max_tokens):

@@ -1,4 +1,4 @@
-from llm_gateway import generate
+import llm_gateway
 
 messages = [
     {"role": "system", "content": "You are concise."},
@@ -6,9 +6,9 @@ messages = [
 ]
 
 print(
-    generate(model="fast", messages=messages, max_tokens=1024, fallbacks=["gemini"])[
-        "text"
-    ]
+    llm_gateway.chat(
+        model="fast", messages=messages, max_tokens=1024, fallbacks=["gemini"]
+    )["text"]
 )
-print(generate(model="anthropic", messages=messages, max_tokens=1024)["text"])
-print(generate(model="gemini", messages=messages, max_tokens=1024)["text"])
+print(llm_gateway.chat(model="anthropic", messages=messages, max_tokens=1024)["text"])
+print(llm_gateway.chat(model="gemini", messages=messages, max_tokens=1024)["text"])

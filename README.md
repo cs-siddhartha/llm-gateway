@@ -1,6 +1,6 @@
 # AI Gateway
 
-A small Python gateway for sending chat requests to OpenAI, Anthropic, and Gemini through `generate()`.
+A small Python gateway for sending chat requests to OpenAI, Anthropic, and Gemini through `llm_gateway.chat()`.
 
 ## Setup
 
@@ -15,16 +15,16 @@ For Gemini, set `GEMINI_API_KEY` in `.env` using an [AI Studio API key](https://
 Run `uv run demo.py` with all three provider keys set. Pass a model alias to let the router choose the provider, or pass a provider and model ID directly.
 
 ```python
-from llm_gateway import generate
+import llm_gateway
 
 messages = [{"role": "user", "content": "Explain what an API is in one sentence."}]
 
 print(
-    generate(model="fast", messages=messages, max_tokens=1024, fallbacks=["gemini"])[
-        "text"
-    ]
+    llm_gateway.chat(
+        model="fast", messages=messages, max_tokens=1024, fallbacks=["gemini"]
+    )["text"]
 )
-print(generate("openai", "gpt-6-luna", messages, max_tokens=1024)["text"])
+print(llm_gateway.chat("openai", "gpt-6-luna", messages, max_tokens=1024)["text"])
 ```
 
 The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `core/router.py`.
@@ -33,7 +33,7 @@ The demo uses `fast`, `anthropic`, and `gemini`. Their targets are defined in `c
 
 Successful text replies are cached in memory for five minutes, including replies from fallback targets. A cache entry belongs to the provider and model that answered. Each request follows its routing order and checks the cache for each target it reaches. An expired entry is removed when looked up.
 
-The cache holds up to 100 replies and evicts the oldest entry when full. Pass `cache=False` to `generate()` to skip cache reads and writes for the whole call, including fallbacks.
+The cache holds up to 100 replies and evicts the oldest entry when full. Pass `cache=False` to `llm_gateway.chat()` to skip cache reads and writes for the whole call, including fallbacks.
 
 ## Provider code
 
