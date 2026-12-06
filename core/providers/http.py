@@ -6,19 +6,28 @@ from core.errors import LLMGatewayError, ProviderHTTPError
 
 def post_json(provider: str, url: str, *, headers: dict, payload: dict) -> dict:
     """Send an upstream request and normalize transport, HTTP, and JSON errors."""
-    response = _send_request(provider, url, headers=headers, payload=payload)
-    if not 200 <= response.status_code < 300:
-        raise ProviderHTTPError(provider, response.status_code)
+    response = send_request(provider, url, headers=headers, payload=payload)
+    check_status(provider, response)
     return _decode_json(provider, response)
 
 
-def _send_request(
-    provider: str, url: str, *, headers: dict, payload: dict
+def check_status(provider: str, response: requests.Response) -> None:
+    """Give routing the same status error for buffered and streaming requests."""
+    if not 200 <= response.status_code < 300:
+        raise ProviderHTTPError(provider, response.status_code)
+
+
+def send_request(
+    provider: str, url: str, *, headers: dict, payload: dict, stream: bool = False
 ) -> requests.Response:
     """Wrap transport errors before any HTTP status or body is available."""
     try:
         return requests.post(
-            url, headers=headers, json=payload, timeout=constants.DEFAULT_TIMEOUT
+            url,
+            headers=headers,
+            json=payload,
+            timeout=constants.DEFAULT_TIMEOUT,
+            stream=stream,
         )
     except requests.Timeout as exc:
         raise LLMGatewayError(f"{provider} request timed out.") from exc

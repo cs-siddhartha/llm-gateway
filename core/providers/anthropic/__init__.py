@@ -1,26 +1,47 @@
 import os
+from collections.abc import Generator
 
 import constants
 from core.errors import LLMGatewayError
 from core.providers.http import post_json
+from core.providers.sse import stream_text_deltas, text_part
 
 
 def generate_text(model, messages, max_tokens):
     """Send a conversation to Anthropic Messages and extract its reply text."""
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise LLMGatewayError("Missing ANTHROPIC_API_KEY.")
-
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": constants.ANTHROPIC_VERSION,
-        "Content-Type": "application/json",
-    }
+    headers = _request_headers()
     payload = _build_payload(model, messages, max_tokens)
     data = post_json(
         "Anthropic", constants.ANTHROPIC_URL, headers=headers, payload=payload
     )
     return _extract_text(data)
+
+
+def stream_text(model, messages, max_tokens) -> Generator[str]:
+    """Yield the visible text blocks in an Anthropic Messages stream."""
+    headers = _request_headers()
+    payload = _build_payload(model, messages, max_tokens)
+    payload["stream"] = True
+    return stream_text_deltas(
+        "Anthropic",
+        constants.ANTHROPIC_URL,
+        headers=headers,
+        payload=payload,
+        parse_event=_parse_stream_event,
+    )
+
+
+def _request_headers():
+    """Use the same Anthropic credentials and API version in both modes."""
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise LLMGatewayError("Missing ANTHROPIC_API_KEY.")
+
+    return {
+        "x-api-key": api_key,
+        "anthropic-version": constants.ANTHROPIC_VERSION,
+        "Content-Type": "application/json",
+    }
 
 
 def _build_payload(model, messages, max_tokens):
@@ -58,3 +79,15 @@ def _extract_text(data):
     if text is not None and not isinstance(text, str):
         raise LLMGatewayError("Invalid Anthropic response.")
     return text
+
+
+def _parse_stream_event(event):
+    """Translate Anthropic text blocks and its terminal message event."""
+    match event["type"]:
+        case "message_stop":
+            return True, None
+        case "content_block_start":
+            return False, text_part(event["content_block"], "text")
+        case "content_block_delta":
+            return False, text_part(event["delta"], "text_delta")
+    return False, None

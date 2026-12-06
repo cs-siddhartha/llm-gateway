@@ -35,9 +35,26 @@ Successful text replies are cached in memory for five minutes, including replies
 
 The cache holds up to 100 replies and evicts the oldest entry when full. Pass `cache=False` to `llm_gateway.chat()` to skip cache reads and writes for the whole call, including fallbacks.
 
+## Streaming
+
+Pass `stream=True` to receive text as it arrives from OpenAI, Anthropic, or Gemini.
+
+```python
+import llm_gateway
+
+messages = [{"role": "user", "content": "Explain what an API is in one sentence."}]
+
+for chunk in llm_gateway.chat(model="fast", messages=messages, stream=True):
+    print(chunk["text"], end="", flush=True)
+```
+
+Every event has `type`, `provider`, `model`, and `text`. A complete stream ends with a `done` event whose `text` is empty. Streaming bypasses the response cache. The gateway can fall back on HTTP `429` or `503` before the first text delta. Once text has been emitted, an upstream failure raises `LLMGatewayError` during iteration. Close the iterator when stopping early.
+
 ## Provider code
 
 `llm_gateway.py` routes requests to `core/providers/anthropic/`, `core/providers/openai/`, and `core/providers/gemini/`. Gemini uses the [Interactions API](https://aistudio.google.com/docs/get-started).
+
+New adapters implement `generate_text()` and `stream_text()` and register in `_PROVIDERS`. Stream adapters yield plain text deltas. The gateway adds the event fields.
 
 ## Lint and format
 
