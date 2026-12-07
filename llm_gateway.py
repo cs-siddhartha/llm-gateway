@@ -5,8 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import constants
+from core import errors
 from core.cache import cache_provider_attempts
-from core.errors import LLMGatewayError
 from core.fallback import run_with_fallbacks
 from core.providers import ChatProvider, anthropic, gemini, openai
 from core.router import resolve_targets
@@ -33,9 +33,9 @@ def chat(
 ) -> dict[str, str | None] | Generator[ChatStreamEvent]:
     """Return a complete reply or yield provider-independent streaming events."""
     if not isinstance(model, str) or not model.strip():
-        raise LLMGatewayError("A model alias or model ID is required.")
+        raise errors.InvalidChatRequest("A model alias or model ID is required.")
     if messages is None:
-        raise LLMGatewayError("Messages are required.")
+        raise errors.InvalidChatRequest("Messages are required.")
 
     targets = resolve_targets(provider, model, fallbacks)
     if stream:
@@ -52,8 +52,9 @@ def chat(
     return run_with_fallbacks(targets, attempt)
 
 
-# Preserve the original entry point for callers that already import it.
+# Preserve the original entry point and exception for callers that import them.
 generate = chat
+LLMGatewayError = errors.LLMGatewayError
 
 
 def _generate_for_provider(provider, model, messages, max_tokens):
@@ -72,4 +73,4 @@ def _get_provider(provider: str) -> ChatProvider:
     try:
         return _PROVIDERS[provider]
     except KeyError as exc:
-        raise LLMGatewayError("Unsupported provider.") from exc
+        raise errors.InvalidChatRequest("Unsupported provider.") from exc

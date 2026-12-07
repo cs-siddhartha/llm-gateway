@@ -2,6 +2,10 @@ class LLMGatewayError(Exception):
     """Raised when the gateway cannot return a valid response."""
 
 
+class InvalidChatRequest(LLMGatewayError):
+    """Identify input errors so callers can distinguish them from upstream failures."""
+
+
 class ProviderHTTPError(LLMGatewayError):
     """Expose the upstream HTTP status so routing can act on it."""
 

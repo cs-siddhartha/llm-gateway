@@ -1,5 +1,5 @@
 import constants
-from core.errors import LLMGatewayError
+from core.errors import InvalidChatRequest
 
 MODEL_ROUTES = {
     "fast": (constants.OPENAI, "gpt-6-luna"),
@@ -14,7 +14,7 @@ def resolve_model(alias: str) -> tuple[str, str]:
     try:
         return MODEL_ROUTES[alias]
     except KeyError as exc:
-        raise LLMGatewayError(f"Unknown model alias: {alias}") from exc
+        raise InvalidChatRequest(f"Unknown model alias: {alias}") from exc
 
 
 def resolve_targets(
@@ -40,4 +40,4 @@ def _select_fallback_aliases(
         isinstance(alias, str) for alias in fallbacks
     ):
         return fallbacks
-    raise LLMGatewayError("Fallbacks must be a list or tuple of model aliases.")
+    raise InvalidChatRequest("Fallbacks must be a list or tuple of model aliases.")
