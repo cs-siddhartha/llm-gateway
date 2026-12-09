@@ -2,9 +2,10 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import closing
 from functools import partial
 from itertools import chain
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from core.fallback import run_with_fallbacks
+from core.usage import TokenUsage
 
 
 class ChatStreamEvent(TypedDict):
@@ -14,34 +15,29 @@ class ChatStreamEvent(TypedDict):
     provider: str
     model: str
     text: str
+    usage: NotRequired[TokenUsage | None]
+    cost_usd: NotRequired[float | None]
+    cache_hit: NotRequired[bool]
 
 
 def stream_with_fallbacks(
-    targets: Sequence[tuple[str, str]], attempt: Callable[[str, str], Generator[str]]
+    targets: Sequence[tuple[str, str]],
+    attempt: Callable[[str, str], Generator[ChatStreamEvent]],
 ) -> Generator[ChatStreamEvent]:
-    """Choose a stream before exposing any text, then finish with that target."""
-    provider, model, chunks, first_text = run_with_fallbacks(
+    """Choose a stream before exposing any event, then finish with that target."""
+    events, first_event = run_with_fallbacks(
         targets, partial(_start_stream, attempt=attempt)
     )
-    with closing(chunks):
-        for text in chain((first_text,), chunks):
-            if text:
-                yield {
-                    "type": "text_delta",
-                    "provider": provider,
-                    "model": model,
-                    "text": text,
-                }
-
-    yield {"type": "done", "provider": provider, "model": model, "text": ""}
+    with closing(events):
+        yield from chain((first_event,), events)
 
 
 def _start_stream(provider, model, *, attempt):
-    """Pull the first visible text so opening failures can trigger a fallback."""
-    chunks = attempt(provider, model)
+    """Pull the first client event so opening failures can trigger a fallback."""
+    events = attempt(provider, model)
     try:
-        first_text = next((text for text in chunks if text), None)
+        first_event = next(events)
     except BaseException:
-        chunks.close()
+        events.close()
         raise
-    return provider, model, chunks, first_text
+    return events, first_event

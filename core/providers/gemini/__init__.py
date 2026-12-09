@@ -1,10 +1,12 @@
 import os
 from collections.abc import Generator
+from functools import partial
 
 import constants
 from core.errors import LLMGatewayError
 from core.providers.http import post_json
 from core.providers.sse import stream_text_deltas, text_part
+from core.usage import TokenUsage, split_input_tokens, token_counts, usage_object
 
 
 def generate_text(model, messages, max_tokens):
@@ -15,11 +17,11 @@ def generate_text(model, messages, max_tokens):
         headers=_request_headers(),
         payload=_build_payload(model, messages, max_tokens),
     )
-    return _extract_text(interaction)
+    return _extract_text(interaction), _usage(interaction.get("usage"))
 
 
-def stream_text(model, messages, max_tokens) -> Generator[str]:
-    """Yield model text deltas from the stateless Interactions API stream."""
+def stream_text(model, messages, max_tokens, *, usage: TokenUsage) -> Generator[str]:
+    """Yield text deltas and capture usage from the terminal interaction."""
     headers = _request_headers()
     payload = _build_payload(model, messages, max_tokens)
     payload["stream"] = True
@@ -28,7 +30,7 @@ def stream_text(model, messages, max_tokens) -> Generator[str]:
         f"{constants.GEMINI_INTERACTIONS_URL}?alt=sse",
         headers=headers,
         payload=payload,
-        parse_event=_parse_stream_event,
+        parse_event=partial(_parse_stream_event, usage=usage),
     )
 
 
@@ -95,15 +97,30 @@ def _check_interaction_status(interaction):
         raise LLMGatewayError(f"Gemini interaction ended with status {status!r}.")
 
 
-def _parse_stream_event(event):
+def _parse_stream_event(event, *, usage):
     """Translate Gemini text steps and verify the final interaction status."""
     match event["event_type"]:
         case "interaction.completed":
+            usage.update(_usage(event["interaction"].get("usage")))
             _check_interaction_status(event["interaction"])
             return True, None
         case "step.delta":
             return False, text_part(event["delta"], "text")
     return False, None
+
+
+def _usage(raw: dict | None) -> TokenUsage:
+    """Separate Gemini cache reads, visible output, and thinking tokens."""
+    raw = usage_object(raw)
+    return split_input_tokens(
+        token_counts(
+            input_tokens=raw.get("total_input_tokens"),
+            cached_input_tokens=raw.get("total_cached_tokens"),
+            output_tokens=raw.get("total_output_tokens"),
+            reasoning_tokens=raw.get("total_thought_tokens"),
+            tool_input_tokens=raw.get("total_tool_use_tokens"),
+        )
+    )
 
 
 def _model_text_parts(steps):

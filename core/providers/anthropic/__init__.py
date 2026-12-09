@@ -1,24 +1,26 @@
 import os
 from collections.abc import Generator
+from functools import partial
 
 import constants
 from core.errors import LLMGatewayError
 from core.providers.http import post_json
 from core.providers.sse import stream_text_deltas, text_part
+from core.usage import TokenUsage, token_counts, usage_object
 
 
 def generate_text(model, messages, max_tokens):
-    """Send a conversation to Anthropic Messages and extract its reply text."""
+    """Extract the Messages reply and its reported usage."""
     headers = _request_headers()
     payload = _build_payload(model, messages, max_tokens)
     data = post_json(
         "Anthropic", constants.ANTHROPIC_URL, headers=headers, payload=payload
     )
-    return _extract_text(data)
+    return _extract_text(data), _usage(data.get("usage"))
 
 
-def stream_text(model, messages, max_tokens) -> Generator[str]:
-    """Yield the visible text blocks in an Anthropic Messages stream."""
+def stream_text(model, messages, max_tokens, *, usage: TokenUsage) -> Generator[str]:
+    """Yield text blocks and retain the cumulative usage reported by Anthropic."""
     headers = _request_headers()
     payload = _build_payload(model, messages, max_tokens)
     payload["stream"] = True
@@ -27,7 +29,7 @@ def stream_text(model, messages, max_tokens) -> Generator[str]:
         constants.ANTHROPIC_URL,
         headers=headers,
         payload=payload,
-        parse_event=_parse_stream_event,
+        parse_event=partial(_parse_stream_event, usage=usage),
     )
 
 
@@ -81,8 +83,9 @@ def _extract_text(data):
     return text
 
 
-def _parse_stream_event(event):
+def _parse_stream_event(event, *, usage):
     """Translate Anthropic text blocks and its terminal message event."""
+    _collect_usage(event, usage)
     match event["type"]:
         case "message_stop":
             return True, None
@@ -91,3 +94,32 @@ def _parse_stream_event(event):
         case "content_block_delta":
             return False, text_part(event["delta"], "text_delta")
     return False, None
+
+
+def _collect_usage(event: dict, usage: TokenUsage) -> None:
+    """Keep initial input counts and use the cumulative delta for output."""
+    match event["type"]:
+        case "message_start":
+            initial = _usage(event["message"].get("usage"))
+            initial.pop("output_tokens", None)
+            usage.update(initial)
+        case "message_delta":
+            usage.update(_usage(event.get("usage")))
+
+
+def _usage(raw: dict | None) -> TokenUsage:
+    """Keep Anthropic's disjoint input, cache, and output categories."""
+    raw = usage_object(raw)
+    cache_creation = usage_object(raw.get("cache_creation"))
+    fallback_cache_write = (
+        None if cache_creation else raw.get("cache_creation_input_tokens")
+    )
+    return token_counts(
+        input_tokens=raw.get("input_tokens"),
+        output_tokens=raw.get("output_tokens"),
+        cached_input_tokens=raw.get("cache_read_input_tokens"),
+        cache_write_5m_tokens=cache_creation.get(
+            "ephemeral_5m_input_tokens", fallback_cache_write
+        ),
+        cache_write_1h_tokens=cache_creation.get("ephemeral_1h_input_tokens"),
+    )

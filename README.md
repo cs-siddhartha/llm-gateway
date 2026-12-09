@@ -61,11 +61,23 @@ curl http://127.0.0.1:8000/chat \
 
 The reply contains `provider`, `model`, and `text`. Add `"stream":true` to the JSON and run `curl -N` to read server-sent events as they arrive. If a provider fails after streaming begins, the server sends an `error` event.
 
+## Usage and budgets
+
+Complete replies and streaming `done` events include reported `usage`, calculated `cost_usd`, and `cache_hit`. Token categories are disjoint. For example, `input_tokens` excludes separately reported cache reads and writes. Missing usage or pricing is shown as `null`. A gateway cache hit costs $0 and adds no upstream usage.
+
+Set `GATEWAY_DAILY_BUDGET_USD=1.00` in `.env` to enable a shared daily limit for Python and HTTP. The gateway blocks new upstream attempts with HTTP `429` and `spend_limit_exceeded` once recorded spend reaches the limit. In-flight calls can still finish. The budget resets at midnight UTC, and cached replies remain available.
+
+Run `curl http://127.0.0.1:8000/usage` to view today's tokens, recorded spend, remaining budget, and counts of unpriced or unsettled attempts. SQLite data goes in `.gateway-usage.sqlite3` by default. Set `GATEWAY_USAGE_DB` to use another path.
+
+Prices are maintained in `core/pricing.py` for standard API rates. With a budget enabled, upstream calls require a model in the price table. Provider billing can vary by account or service tier. [OpenAI pricing](https://developers.openai.com/api/docs/models/gpt-6-luna#pricing) · [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen)
+
+The **Model price audit** runs daily at 02:17 UTC and can also run from GitHub Actions on demand. The run summary reports rate changes and pricing it could not verify. The audit is report-only. Run it locally with `uv run --no-project python -B -m scripts.audit_model_prices`.
+
 ## Provider code
 
 `llm_gateway.py` routes requests to `core/providers/anthropic/`, `core/providers/openai/`, and `core/providers/gemini/`. Gemini uses the [Interactions API](https://aistudio.google.com/docs/get-started).
 
-New adapters implement `generate_text()` and `stream_text()` and register in `_PROVIDERS`. Stream adapters yield plain text deltas. The gateway adds the event fields.
+New adapters implement `generate_text()` and `stream_text()` and register in `_PROVIDERS`. Buffered adapters return text and usage. Stream adapters yield text deltas and update the attempt's usage as provider events arrive.
 
 ## Lint and format
 
