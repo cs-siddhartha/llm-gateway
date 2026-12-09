@@ -4,10 +4,8 @@ from typing import Never
 
 from core.errors import (
     LLMGatewayError,
-    PricingUnavailable,
     ProviderHTTPError,
-    SpendLimitExceeded,
-    UsageStoreError,
+    TerminalGatewayError,
 )
 
 FALLBACK_HTTP_STATUSES = {HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.SERVICE_UNAVAILABLE}
@@ -21,7 +19,7 @@ def run_with_fallbacks[Result](
     for provider, model in targets:
         try:
             return attempt(provider, model)
-        except PricingUnavailable, SpendLimitExceeded, UsageStoreError:
+        except TerminalGatewayError:
             raise
         except LLMGatewayError as exc:
             failures.append(exc)

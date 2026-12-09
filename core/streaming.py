@@ -2,22 +2,11 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import closing
 from functools import partial
 from itertools import chain
-from typing import Literal, NotRequired, TypedDict
 
 from core.fallback import run_with_fallbacks
-from core.usage import TokenUsage
+from core.usage import ChatStreamEvent
 
-
-class ChatStreamEvent(TypedDict):
-    """Public event shape shared by all chat streams."""
-
-    type: Literal["text_delta", "done"]
-    provider: str
-    model: str
-    text: str
-    usage: NotRequired[TokenUsage | None]
-    cost_usd: NotRequired[float | None]
-    cache_hit: NotRequired[bool]
+__all__ = ["ChatStreamEvent", "stream_with_fallbacks"]
 
 
 def stream_with_fallbacks(

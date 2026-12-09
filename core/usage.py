@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 type TokenUsage = dict[str, int]
 
@@ -17,6 +17,18 @@ class ChatReply(UsageDetails):
     provider: str
     model: str
     text: str | None
+
+
+class ChatStreamEvent(TypedDict):
+    """Shared stream contract keeps transports independent of orchestration."""
+
+    type: Literal["text_delta", "done"]
+    provider: str
+    model: str
+    text: str
+    usage: NotRequired[TokenUsage | None]
+    cost_usd: NotRequired[float | None]
+    cache_hit: NotRequired[bool]
 
 
 def usage_object(raw: object) -> dict:

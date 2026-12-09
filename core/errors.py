@@ -2,19 +2,23 @@ class LLMGatewayError(Exception):
     """Raised when the gateway cannot return a valid response."""
 
 
+class TerminalGatewayError(LLMGatewayError):
+    """Failures in local policy and accounting must retain their identity through fallback."""
+
+
 class InvalidChatRequest(LLMGatewayError):
     """Identify input errors so callers can distinguish them from upstream failures."""
 
 
-class PricingUnavailable(InvalidChatRequest):
+class PricingUnavailable(InvalidChatRequest, TerminalGatewayError):
     """Block calls to unpriced models while a spending limit is enabled."""
 
 
-class SpendLimitExceeded(LLMGatewayError):
+class SpendLimitExceeded(TerminalGatewayError):
     """Reject new upstream work after recorded spend reaches the daily limit."""
 
 
-class UsageStoreError(LLMGatewayError):
+class UsageStoreError(TerminalGatewayError):
     """Report unavailable usage accounting separately from provider failures."""
 
 

@@ -77,7 +77,7 @@ The **Model price audit** runs daily at 02:17 UTC and can also run from GitHub A
 
 `llm_gateway.py` routes requests to `core/providers/anthropic/`, `core/providers/openai/`, and `core/providers/gemini/`. Gemini uses the [Interactions API](https://aistudio.google.com/docs/get-started).
 
-New adapters implement `generate_text()` and `stream_text()` and register in `_PROVIDERS`. Buffered adapters return text and usage. Stream adapters yield text deltas and update the attempt's usage as provider events arrive.
+New adapters implement `generate_text()` and `stream_text()` and register in `core/providers/__init__.py`. Buffered adapters return text and usage. Stream adapters yield text deltas and update the attempt's usage as provider events arrive.
 
 ## Lint and format
 

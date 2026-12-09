@@ -17,8 +17,7 @@ from core.errors import (
     SpendLimitExceeded,
     UsageStoreError,
 )
-from core.streaming import ChatStreamEvent
-from core.usage import ChatReply
+from core.usage import ChatReply, ChatStreamEvent
 
 app = FastAPI(title="AI Gateway")
 
@@ -59,16 +58,31 @@ async def _invalid_body(_request: Request, exc: RequestValidationError) -> JSONR
     return JSONResponse(_error_body("invalid_request", message), status_code=400)
 
 
-@app.exception_handler(SpendLimitExceeded)
-async def _spend_limit(_request: Request, exc: SpendLimitExceeded) -> JSONResponse:
-    """Expose gateway budget rejections separately from upstream rate limits."""
-    return JSONResponse(_error_body("spend_limit_exceeded", str(exc)), status_code=429)
+_ERROR_RESPONSES = {
+    InvalidChatRequest: (400, "invalid_request"),
+    SpendLimitExceeded: (429, "spend_limit_exceeded"),
+    UsageStoreError: (503, "usage_unavailable"),
+}
 
 
-@app.exception_handler(UsageStoreError)
-async def _usage_unavailable(_request: Request, exc: UsageStoreError) -> JSONResponse:
-    """Report that the usage ledger or its configuration is unavailable."""
-    return JSONResponse(_error_body("usage_unavailable", str(exc)), status_code=503)
+def _gateway_error(exc: LLMGatewayError) -> tuple[int, dict]:
+    """Use the same transport codes before headers and inside SSE error events."""
+    status, code = next(
+        (
+            response
+            for kind, response in _ERROR_RESPONSES.items()
+            if isinstance(exc, kind)
+        ),
+        (502, "upstream_error"),
+    )
+    return status, _error_body(code, str(exc))
+
+
+@app.exception_handler(LLMGatewayError)
+async def _gateway_failure(_request: Request, exc: LLMGatewayError) -> JSONResponse:
+    """Translate gateway failures at the HTTP boundary for every endpoint."""
+    status, body = _gateway_error(exc)
+    return JSONResponse(body, status_code=status)
 
 
 class ChatEventResponse(StreamingResponse):
@@ -95,10 +109,9 @@ class ChatEventResponse(StreamingResponse):
         try:
             for event in chain((first_event,), self._events):
                 yield _sse_frame(event["type"], event)
-        except UsageStoreError as exc:
-            yield _sse_frame("error", _error_body("usage_unavailable", str(exc)))
         except LLMGatewayError as exc:
-            yield _sse_frame("error", _error_body("upstream_error", str(exc)))
+            _, body = _gateway_error(exc)
+            yield _sse_frame("error", body)
 
 
 def _sse_frame(name: str, data: dict) -> str:
@@ -120,17 +133,10 @@ def chat(
     request: ChatRequest,
 ) -> ChatReply | StreamingResponse | JSONResponse:
     """Send a chat request through the gateway and translate its result to HTTP."""
-    try:
-        result = llm_gateway.chat(**request.model_dump())
-        if isinstance(result, dict):
-            return result
-        return ChatEventResponse(result)
-    except SpendLimitExceeded, UsageStoreError:
-        raise
-    except InvalidChatRequest as exc:
-        return JSONResponse(_error_body("invalid_request", str(exc)), status_code=400)
-    except LLMGatewayError as exc:
-        return JSONResponse(_error_body("upstream_error", str(exc)), status_code=502)
+    result = llm_gateway.chat(**request.model_dump())
+    if isinstance(result, dict):
+        return result
+    return ChatEventResponse(result)
 
 
 @app.get("/usage", responses={503: {"description": "Usage accounting is unavailable."}})

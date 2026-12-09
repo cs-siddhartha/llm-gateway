@@ -31,7 +31,6 @@ def stream_text_deltas(
 
 
 def text_part(part: dict, kind: str) -> str | None:
-    """Select text from a provider block or delta with the expected type."""
     return part["text"] if part["type"] == kind else None
 
 

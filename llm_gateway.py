@@ -10,18 +10,12 @@ from core import errors
 from core.budget import track_attempt
 from core.cache import cache_provider_attempts, find_cached_reply
 from core.fallback import run_with_fallbacks
-from core.providers import ChatProvider, anthropic, gemini, openai
+from core.providers import get_provider
 from core.router import resolve_targets
-from core.streaming import ChatStreamEvent, stream_with_fallbacks
-from core.usage import ChatReply
+from core.streaming import stream_with_fallbacks
+from core.usage import ChatReply, ChatStreamEvent
 
 load_dotenv(Path(__file__).with_name(".env"))
-
-_PROVIDERS: dict[str, ChatProvider] = {
-    constants.ANTHROPIC: anthropic,
-    constants.OPENAI: openai,
-    constants.GEMINI: gemini,
-}
 
 
 def chat(
@@ -74,7 +68,7 @@ def _chat_buffered(targets, *, messages, max_tokens, cache) -> ChatReply:
 
 def _generate_for_provider(provider, model, messages, max_tokens) -> ChatReply:
     """Dispatch one attempt and identify the provider and model in the reply."""
-    adapter = _get_provider(provider)
+    adapter = get_provider(provider)
     with track_attempt(provider, model) as attempt:
         text, usage = adapter.generate_text(model, messages, max_tokens)
         attempt.tokens.update(usage)
@@ -85,7 +79,7 @@ def _stream_for_provider(
     provider, model, messages, max_tokens
 ) -> Generator[ChatStreamEvent]:
     """Emit text immediately and attach settled usage to the terminal event."""
-    adapter = _get_provider(provider)
+    adapter = get_provider(provider)
     with track_attempt(provider, model) as attempt:
         chunks = adapter.stream_text(model, messages, max_tokens, usage=attempt.tokens)
         with closing(chunks):
@@ -104,11 +98,3 @@ def _stream_for_provider(
         "text": "",
         **attempt.details(),
     }
-
-
-def _get_provider(provider: str) -> ChatProvider:
-    """Resolve adapter names consistently for buffered and streaming requests."""
-    try:
-        return _PROVIDERS[provider]
-    except KeyError as exc:
-        raise errors.InvalidChatRequest("Unsupported provider.") from exc
