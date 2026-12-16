@@ -113,15 +113,17 @@ def _gemini(document: str) -> Tiers[Decimal]:
     """Read Hydrogen's paid Standard tab."""
     pricing = _section(
         document,
-        r'Gemini 4 Hydrogen[ \t]+\{% id="gemini-4-hydrogen" %\}',
+        r'Gemini 4 Hydrogen[ \t]+(?:\{#gemini-4-hydrogen\}|\{% id="gemini-4-hydrogen" %\})',
         "Gemini 4 Hydrogen pricing section",
     )
     standard = _match(
-        r'(?s)\{% tab title="Standard" %\}(.*?)\{% /tab %\}',
+        r'(?ms)(?:^\{% tab title="Standard" %\}(.*?)\{% /tab %\}|'
+        r"^Standard[ \t]*\n\s*(<table>.*?</table>))",
         pricing,
         "Gemini Standard tab",
-    )[1]
-    _match(r"\* Paid Tier, per 1M tokens in USD\b", standard, "Gemini pricing unit")
+    )
+    standard = standard[1] or standard[2]
+    _match(r"Paid Tier, per 1M tokens in USD\b", standard, "Gemini pricing unit")
     input_rate = _gemini_rate(standard, "Input price")
     output_rate = _gemini_rate(standard, "Output price (including thinking tokens)")
     rates = {
@@ -136,6 +138,8 @@ def _gemini(document: str) -> Tiers[Decimal]:
 
 def _gemini_rate(standard: str, label: str) -> Decimal:
     """Read the paid column as a single rate for the named category."""
+    if standard.startswith("<table>"):
+        return _gemini_table_rate(standard, label)
     return Decimal(
         _match(
             rf"(?m)^[ \t]*\* {re.escape(label)}[ \t]*\n"
@@ -146,6 +150,33 @@ def _gemini_rate(standard: str, label: str) -> Decimal:
             label,
         )[1]
     )
+
+
+def _gemini_table_rate(standard: str, label: str) -> Decimal:
+    """Require the documented column order and a single paid rate in an HTML row."""
+    header = _match(r"(?s)<thead>(.*?)</thead>", standard, "Gemini table header")[1]
+    columns = re.findall(r"(?s)<th>\s*(.*?)\s*</th>", header)
+    if [" ".join(column.split()) for column in columns] != [
+        "Feature",
+        "Free Tier",
+        "Paid Tier, per 1M tokens in USD",
+    ]:
+        raise ValueError("Gemini pricing columns changed.")
+    row = _match(
+        rf"(?s)<tr>\s*<t[hd]>\s*{re.escape(label)}\s*</t[hd]>\s*"
+        r"<t[hd]>[^<]*</t[hd]>\s*<t[hd]>(.*?)</t[hd]>\s*</tr>",
+        standard,
+        label,
+    )[1]
+    rate = _match(
+        rf"\s*\$({_NUMBER})\s*"
+        r"(?:Implicit caching only \(explicit caching is not supported\)\.\s*)?",
+        row,
+        f"{label} paid rate",
+    )
+    if rate[0] != row:
+        raise ValueError(f"Unrecognized additional pricing for {label}.")
+    return Decimal(rate[1])
 
 
 _SOURCES = {
