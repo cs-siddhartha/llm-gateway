@@ -113,7 +113,7 @@ def _gemini(document: str) -> Tiers[Decimal]:
     """Read Hydrogen's paid Standard tab."""
     pricing = _section(
         document,
-        r'Gemini 4 Hydrogen[ \t]+(?:\{#gemini-4-hydrogen\}|\{% id="gemini-4-hydrogen" %\})',
+        r'[^\n]+[ \t]+(?:\{#gemini-4-hydrogen\}|\{% id="gemini-4-hydrogen" %\})',
         "Gemini 4 Hydrogen pricing section",
     )
     standard = _match(
