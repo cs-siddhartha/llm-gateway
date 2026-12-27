@@ -1,0 +1,8 @@
+name = "ai-gateway"
+main = ".worker-build/worker.py"
+compatibility_date = "2026-12-27"
+compatibility_flags = ["python_workers"]
+
+[build]
+command = "rm -rf .worker-build && mkdir .worker-build && cp worker.py api.py constants.py llm_gateway.py .worker-build/ && cp -R core .worker-build/"
+watch_dir = ["worker.py", "api.py", "constants.py", "llm_gateway.py", "core"]
