@@ -15,10 +15,10 @@
   - Prime streams before fallback selection and retain upstream close behavior.
   - Keep provider-specific termination and cumulative usage handling.
   - Keep cache-only fallback lookup when the spend limit is reached.
-  - Keep the generate alias, exception export, root constants, UTC windows, and SQLite schema.
+  - Keep UTC windows and the SQLite schema. Direct Python callers import `chat` from `app.services.chat.gateway` and `LLMGatewayError` from `app.errors`.
 
 The optional comment cleanup is enabled. Existing test files are outside this cleanup scope. Verification uses temporary stub-provider checks.
 
-All listed structural changes are implemented. Provider-specific protocol cases remain in their adapters. Root constants remain compatible with existing imports. PricingUnavailable participates in both validation and terminal-error handling to preserve existing fallback behavior.
+All listed structural changes are implemented. Provider-specific protocol cases remain in their adapters. PricingUnavailable participates in both validation and terminal-error handling to preserve existing fallback behavior.
 
 Verification compared the committed baseline with the refactor in separate processes using stub providers and temporary SQLite files. JSON replies, SSE events, fallback, cache, stream cancellation, validation, daily budget errors, usage totals, and invalid storage configuration produced identical results. Ruff and format checks passed with the configured maximum complexity of five.

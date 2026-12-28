@@ -69,6 +69,13 @@ version = "2.50.5"
 wheels = [{ url = "https://files.pythonhosted.org/packages/83/47/375ab34f3907a0f40cebe2c3cea3e2c25dcf58e0f591991b85604b7258fc/pydantic_core-2.50.5-cp314-cp314-pyemscripten_2026_0_wasm32.whl", upload-time = 2026-11-19T12:55:05Z, size = 1496394, hashes = { sha256 = "b2910ec0fa5aeb9bef70156f2b79f4783978fdcfaa7b2f1b5d1814458d2e79a1" } }]
 
 [[packages]]
+name = "pydantic-settings"
+version = "2.16.4"
+index = "https://pypi.org/simple"
+sdist = { url = "https://files.pythonhosted.org/packages/5b/4f/bc9ffaa137ad0f0b0391632531e089cb0a6cfc879d7ef3185cfc00af60ab/pydantic_settings-2.16.4.tar.gz", upload-time = 2026-12-03T10:49:00Z, size = 318325, hashes = { sha256 = "673acf91cd87e608bdebb9fe45796ba643714357299f9484642d5601b145b508" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/d3/35/b4540541f66c9bd9508e44e1147af2032a43bed1f279a696c22dfa4e0e4e/pydantic_settings-2.16.4-py3-none-any.whl", upload-time = 2026-12-03T10:48:59Z, size = 85055, hashes = { sha256 = "4847e7bee4579e8cc3c74beb22e462807270811e6aaadb4d07271a481e9daa75" } }]
+
+[[packages]]
 name = "python-dotenv"
 version = "1.2.5"
 wheels = [{ url = "https://files.pythonhosted.org/packages/d8/a4/fcf237989bf55cbec89815d0520bc804748ff216537b905b8bc1efa902b6/python_dotenv-1.2.5-py3-none-any.whl", upload-time = 2026-12-26T03:55:11Z, size = 25450, hashes = { sha256 = "073c49d7fb901a4825ab4a42bb8c4b18e1a13b7b920344888a6f40dc1f9ae300" } }]

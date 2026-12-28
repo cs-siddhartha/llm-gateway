@@ -1,3 +1,5 @@
+import { gatewayApiUrl } from "@/lib/config";
+
 export const providers = {
   openai: "OpenAI",
   anthropic: "Anthropic",
@@ -16,17 +18,13 @@ export type Provider = {
   key_source: "saved" | "environment" | null;
 };
 
-const gatewayUrl = (
-  process.env.NEXT_PUBLIC_GATEWAY_API_URL?.trim() || "http://127.0.0.1:8000"
-).replace(/\/+$/, "");
-
 /** Send the dashboard token to the configured gateway and surface API errors. */
 export async function gatewayRequest(
   path: string,
   token: string,
   options?: RequestInit,
 ): Promise<Response> {
-  const response = await fetch(`${gatewayUrl}${path}`, {
+  const response = await fetch(`${gatewayApiUrl()}${path}`, {
     ...options,
     cache: "no-store",
     headers: {

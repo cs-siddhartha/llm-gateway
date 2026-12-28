@@ -3,11 +3,12 @@ from functools import partial
 from pyodide.ffi import JsException, jsnull, run_sync
 from workers import asgi
 
-from api import worker_app
-from core.budget import worker_daily_budget
-from core.errors import UsageStoreError
-from core.ledger import d1_query
-from core.providers.settings import KEY_NAMES, worker_provider_keys
+from app.api.application import create_gateway_app
+from app.config import RuntimeSettings, worker_settings
+from app.errors import UsageStoreError
+from app.repositories.ledger import d1_query
+
+app = create_gateway_app()
 
 
 def _query_d1(env, statement, *params):
@@ -24,20 +25,18 @@ def _query_d1(env, statement, *params):
 async def _with_worker_bindings(scope, receive, send):
     """Keep the Worker bindings scoped to the request and its response stream."""
     if scope["type"] != "http":
-        await worker_app(scope, receive, send)
+        await app(scope, receive, send)
         return
     env = scope["env"]
-    keys_token = worker_provider_keys.set(
-        {provider: getattr(env, name, None) for provider, name in KEY_NAMES.items()}
+    settings_token = worker_settings.set(
+        RuntimeSettings.model_validate(env, from_attributes=True)
     )
     token = d1_query.set(partial(_query_d1, env))
-    budget_token = worker_daily_budget.set(getattr(env, "GATEWAY_DAILY_BUDGET_USD", ""))
     try:
-        await worker_app(scope, receive, send)
+        await app(scope, receive, send)
     finally:
-        worker_daily_budget.reset(budget_token)
         d1_query.reset(token)
-        worker_provider_keys.reset(keys_token)
+        worker_settings.reset(settings_token)
 
 
 Default = asgi.entrypoint(_with_worker_bindings)

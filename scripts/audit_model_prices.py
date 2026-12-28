@@ -6,8 +6,12 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from core.pricing import MODEL_PRICES, NANODOLLARS_PER_USD, PRICE_VERSION
-from core.router import MODEL_ROUTES
+from app.services.accounting.pricing import (
+    MODEL_PRICES,
+    NANODOLLARS_PER_USD,
+    PRICE_VERSION,
+)
+from app.services.chat.routing import MODEL_ROUTES
 
 type Tiers[Rate] = tuple[tuple[int | None, dict[str, Rate]], ...]
 
