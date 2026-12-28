@@ -2,16 +2,21 @@
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 
 from core.errors import SpendLimitExceeded, UsageStoreError
 from core.usage import TokenUsage
 
+d1_query: ContextVar[Callable[..., Sequence[Sequence]] | None] = ContextVar(
+    "d1_query", default=None
+)
+
 _DAILY_TOTALS = """
-    SELECT COALESCE(SUM(cost_nanodollars), 0), COALESCE(SUM(tokens), 0),
+    SELECT CAST(COALESCE(SUM(cost_nanodollars), 0) AS TEXT), COALESCE(SUM(tokens), 0),
            COUNT(*), COUNT(*) FILTER (WHERE settled = 1 AND cost_nanodollars IS NULL),
            COUNT(*) FILTER (WHERE settled = 0)
     FROM usage_attempts WHERE day = ?
@@ -22,20 +27,18 @@ def settle_attempt(
     path: Path, row_id: int, tokens: TokenUsage, cost_nanodollars: int | None
 ) -> None:
     """Persist usage and price together so an attempt is counted once."""
-    with database(path) as db:
-        db.execute(
-            """
-            UPDATE usage_attempts
-            SET usage = ?, tokens = ?, cost_nanodollars = ?, settled = 1
-            WHERE id = ?
-            """,
-            (
-                json.dumps(tokens) if tokens else None,
-                sum(tokens.values()),
-                cost_nanodollars,
-                row_id,
-            ),
-        )
+    _execute(
+        path,
+        """
+        UPDATE usage_attempts
+        SET usage = ?, tokens = ?, cost_nanodollars = ?, settled = 1
+        WHERE id = ?
+        """,
+        json.dumps(tokens) if tokens else None,
+        sum(tokens.values()),
+        cost_nanodollars,
+        row_id,
+    )
 
 
 @contextmanager
@@ -64,9 +67,10 @@ def database(path: Path) -> Iterator[sqlite3.Connection]:
         raise UsageStoreError("Usage storage is unavailable.") from exc
 
 
-def daily_totals(db: sqlite3.Connection, day: str) -> tuple[int, int, int, int, int]:
-    """Keep reporting and admission on the same persisted spend calculation."""
-    return db.execute(_DAILY_TOTALS, (day,)).fetchone()
+def daily_totals(path: Path, day: str) -> tuple[int, int, int, int, int]:
+    """Read recorded usage, preserving integer spend across the D1 binding."""
+    spend, tokens, attempts, unpriced, pending = _execute(path, _DAILY_TOTALS, day)[0]
+    return int(spend), tokens, attempts, unpriced, pending
 
 
 def begin_attempt(
@@ -78,17 +82,34 @@ def begin_attempt(
     limit: int | None,
 ) -> int:
     """Atomically check recorded spend and persist admission before upstream work."""
-    day = started.date().isoformat()
+    rows = _execute(
+        path,
+        """
+        INSERT INTO usage_attempts (day, started_at, provider, model, price_version)
+        SELECT ?1, ?2, ?3, ?4, ?5
+        WHERE ?6 IS NULL OR (
+            SELECT COALESCE(SUM(cost_nanodollars), 0) FROM usage_attempts WHERE day = ?1
+        ) < CAST(?6 AS INTEGER)
+        RETURNING CAST(id AS TEXT)
+        """,
+        started.date().isoformat(),
+        started.isoformat(),
+        provider,
+        model,
+        price_version,
+        limit,
+    )
+    if not rows:
+        raise SpendLimitExceeded("Daily gateway spend limit reached.")
+    return int(rows[0][0])
+
+
+def _execute(
+    path: Path, statement: str, *params: str | int | None
+) -> Sequence[Sequence]:
+    """Run ledger SQL on the request's D1 binding or the local SQLite file."""
+    query = d1_query.get()
+    if query is not None:
+        return query(statement, *params)
     with database(path) as db:
-        if limit is not None:
-            db.execute("BEGIN IMMEDIATE")
-            spend, *_ = daily_totals(db, day)
-            if spend >= limit:
-                raise SpendLimitExceeded("Daily gateway spend limit reached.")
-        return db.execute(
-            """
-            INSERT INTO usage_attempts (day, started_at, provider, model, price_version)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (day, started.isoformat(), provider, model, price_version),
-        ).lastrowid
+        return db.execute(statement, params).fetchall()

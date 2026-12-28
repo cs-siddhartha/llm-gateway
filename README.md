@@ -52,10 +52,11 @@ Every event has `type`, `provider`, `model`, and `text`. A complete stream ends 
 
 ## HTTP API
 
-Start the local server with `uv run main.py`. Open the [API docs](http://127.0.0.1:8000/docs) for the request fields.
+Generate a token with `openssl rand -hex 32`. Set `GATEWAY_AUTH_TOKEN` in your local `.env` or as a Cloudflare Worker secret. Start the local server with `uv run main.py` and open the [API docs](http://127.0.0.1:8000/docs) for the request fields.
 
 ```sh
 curl http://127.0.0.1:8000/chat \
+  -H "Authorization: Bearer $GATEWAY_AUTH_TOKEN" \
   --json '{"model":"fast","messages":[{"role":"user","content":"What is an API?"}]}'
 ```
 
@@ -67,11 +68,26 @@ Complete replies and streaming `done` events include reported `usage`, calculate
 
 Set `GATEWAY_DAILY_BUDGET_USD=1.00` in `.env` to enable a shared daily limit for Python and HTTP. The gateway blocks new upstream attempts with HTTP `429` and `spend_limit_exceeded` once recorded spend reaches the limit. In-flight calls can still finish. The budget resets at midnight UTC, and cached replies remain available.
 
-Run `curl http://127.0.0.1:8000/usage` to view today's tokens, recorded spend, remaining budget, and counts of unpriced or unsettled attempts. SQLite data goes in `.gateway-usage.sqlite3` by default. Set `GATEWAY_USAGE_DB` to use another path.
+Run `curl -H "Authorization: Bearer $GATEWAY_AUTH_TOKEN" http://127.0.0.1:8000/usage` to view today's tokens, recorded spend, remaining budget, and counts of unpriced or unsettled attempts. SQLite data goes in `.gateway-usage.sqlite3` by default. Set `GATEWAY_USAGE_DB` to use another path.
 
 Prices are maintained in `core/pricing.py` for standard API rates. With a budget enabled, upstream calls require a model in the price table. Provider billing can vary by account or service tier. [OpenAI pricing](https://developers.openai.com/api/docs/models/gpt-6-luna#pricing) · [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen)
 
 The **Model price audit** runs daily at 02:17 UTC and can also run from GitHub Actions on demand. The run summary reports rate changes and pricing it could not verify. The audit is report-only. Run it locally with `uv run --no-project python -B -m scripts.audit_model_prices`.
+
+## Cloudflare Worker ledger
+
+### Local
+
+```sh
+npx wrangler d1 migrations apply USAGE_DB --local
+npx wrangler dev
+```
+
+### Remote
+
+```sh
+npx wrangler d1 migrations apply USAGE_DB --remote
+```
 
 ## Provider code
 

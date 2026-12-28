@@ -3,6 +3,11 @@ main = ".worker-build/worker.py"
 compatibility_date = "2026-12-27"
 compatibility_flags = ["python_workers"]
 
+[[d1_databases]]
+binding = "USAGE_DB"
+database_name = "ai-gateway-usage"
+database_id = "aae111af-379e-4a94-9014-1c6355025237"
+
 [build]
 command = "rm -rf .worker-build && mkdir .worker-build && cp worker.py api.py constants.py llm_gateway.py .worker-build/ && cp -R core .worker-build/"
 watch_dir = ["worker.py", "api.py", "constants.py", "llm_gateway.py", "core"]

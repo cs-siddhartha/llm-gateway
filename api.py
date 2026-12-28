@@ -1,11 +1,14 @@
 import json
+import os
 from collections.abc import Generator
+from hmac import compare_digest
 from itertools import chain
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
 import constants
@@ -20,6 +23,30 @@ from core.errors import (
 from core.usage import ChatReply, ChatStreamEvent
 
 app = FastAPI(title="AI Gateway")
+_bearer = HTTPBearer(auto_error=False)
+
+
+async def _require_gateway_token(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> None:
+    """Require the configured secret before handling chat or usage requests."""
+    env = request.scope.get("env")
+    expected = (
+        os.getenv("GATEWAY_AUTH_TOKEN", "")
+        if env is None
+        else getattr(env, "GATEWAY_AUTH_TOKEN", "")
+    )
+    if (
+        not expected.strip()
+        or credentials is None
+        or not compare_digest(credentials.credentials.encode(), expected.encode())
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid gateway bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 class ChatMessage(BaseModel):
@@ -120,10 +147,12 @@ def _sse_frame(name: str, data: dict) -> str:
 
 @app.post(
     "/chat",
+    dependencies=[Depends(_require_gateway_token)],
     response_model=ChatReply,
     responses={
         200: {"content": {"text/event-stream": {}}},
         "4XX": {"description": "Invalid chat requests return HTTP 400."},
+        401: {"description": "A valid gateway bearer token is required."},
         429: {"description": "Daily gateway spend limit reached."},
         502: {"description": "Upstream request failed."},
         503: {"description": "Usage accounting is unavailable."},
@@ -139,7 +168,14 @@ def chat(
     return ChatEventResponse(result)
 
 
-@app.get("/usage", responses={503: {"description": "Usage accounting is unavailable."}})
+@app.get(
+    "/usage",
+    dependencies=[Depends(_require_gateway_token)],
+    responses={
+        401: {"description": "A valid gateway bearer token is required."},
+        503: {"description": "Usage accounting is unavailable."},
+    },
+)
 def get_usage() -> dict:
     """Return the shared UTC day's usage and budget."""
     return usage_today()

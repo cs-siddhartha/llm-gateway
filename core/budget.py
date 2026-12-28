@@ -1,17 +1,21 @@
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal, DecimalException, InvalidOperation
 from pathlib import Path
 
 from core.errors import PricingUnavailable, UsageStoreError
-from core.ledger import begin_attempt, daily_totals, database, settle_attempt
+from core.ledger import begin_attempt, daily_totals, settle_attempt
 from core.pricing import NANODOLLARS_PER_USD, PRICE_VERSION, has_price, price_usage
 from core.usage import TokenUsage, UsageDetails
 
 _DEFAULT_PATH = Path(__file__).resolve().parents[1] / ".gateway-usage.sqlite3"
+worker_daily_budget: ContextVar[str | None] = ContextVar(
+    "worker_daily_budget", default=None
+)
 
 
 @dataclass
@@ -49,8 +53,7 @@ def usage_today() -> dict:
     today = datetime.now(UTC).date()
     limit = _daily_limit()
     path = _usage_path()
-    with database(path) as db:
-        spend, tokens, attempts, unpriced, pending = daily_totals(db, today.isoformat())
+    spend, tokens, attempts, unpriced, pending = daily_totals(path, today.isoformat())
     return {
         "date": today.isoformat(),
         "resets_at": datetime.combine(
@@ -75,7 +78,10 @@ def _begin_attempt(path, started, provider, model, limit) -> int:
 
 def _daily_limit() -> int | None:
     """Read an optional USD limit without rounding in the budget comparison."""
-    raw = os.getenv("GATEWAY_DAILY_BUDGET_USD", "").strip()
+    configured = worker_daily_budget.get()
+    raw = (
+        os.getenv("GATEWAY_DAILY_BUDGET_USD", "") if configured is None else configured
+    ).strip()
     if not raw:
         return None
     try:
