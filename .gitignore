@@ -1,5 +1,6 @@
 .env
 .gateway-usage.sqlite3*
+.gateway-providers.sqlite3*
 .ruff_cache/
 .dev.vars
 .dev.vars.*

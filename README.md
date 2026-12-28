@@ -62,6 +62,27 @@ curl http://127.0.0.1:8000/chat \
 
 The reply contains `provider`, `model`, and `text`. Add `"stream":true` to the JSON and run `curl -N` to read server-sent events as they arrive. If a provider fails after streaming begins, the server sends an `error` event.
 
+## Local dashboard
+
+```sh
+uv run main.py
+```
+
+```sh
+npm --prefix dashboard ci
+npm --prefix dashboard run dev -- --hostname 127.0.0.1
+```
+
+Open [localhost:3000](http://127.0.0.1:3000) with `GATEWAY_AUTH_TOKEN`. Saved provider keys override `.env` keys and are stored in the owner-readable `.gateway-providers.sqlite3` file.
+
+For a separate frontend deployment, build from `dashboard/` with `NEXT_PUBLIC_GATEWAY_API_URL` set to the FastAPI backend URL. Publish `out/` and set `GATEWAY_DASHBOARD_ORIGIN` on FastAPI to the frontend origin.
+
+```sh
+cd dashboard
+npm ci
+NEXT_PUBLIC_GATEWAY_API_URL=https://api.example.com npm run build
+```
+
 ## Usage and budgets
 
 Complete replies and streaming `done` events include reported `usage`, calculated `cost_usd`, and `cache_hit`. Token categories are disjoint. For example, `input_tokens` excludes separately reported cache reads and writes. Missing usage or pricing is shown as `null`. A gateway cache hit costs $0 and adds no upstream usage.

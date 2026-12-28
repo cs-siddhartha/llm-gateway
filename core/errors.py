@@ -22,6 +22,10 @@ class UsageStoreError(TerminalGatewayError):
     """Report unavailable usage accounting separately from provider failures."""
 
 
+class ProviderSettingsError(TerminalGatewayError):
+    """Report a provider credential store failure before contacting an upstream."""
+
+
 class ProviderHTTPError(LLMGatewayError):
     """Expose the upstream HTTP status so routing can act on it."""
 

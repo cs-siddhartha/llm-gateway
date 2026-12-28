@@ -1,10 +1,10 @@
-import os
 from collections.abc import Generator
 from functools import partial
 
 import constants
 from core.errors import LLMGatewayError
 from core.providers.http import post_json
+from core.providers.settings import get_api_key
 from core.providers.sse import stream_text_deltas, text_part
 from core.usage import TokenUsage, token_counts, usage_object
 
@@ -35,7 +35,7 @@ def stream_text(model, messages, max_tokens, *, usage: TokenUsage) -> Generator[
 
 def _request_headers():
     """Use the same Anthropic credentials and API version in both modes."""
-    api_key = os.getenv("ANTHROPIC_API_KEY")
+    api_key = get_api_key(constants.ANTHROPIC)
     if not api_key:
         raise LLMGatewayError("Missing ANTHROPIC_API_KEY.")
 

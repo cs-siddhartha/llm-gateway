@@ -1,15 +1,17 @@
 import json
 import os
+import re
 from collections.abc import Generator
 from hmac import compare_digest
 from itertools import chain
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 import constants
 import llm_gateway
@@ -17,12 +19,19 @@ from core.budget import usage_today
 from core.errors import (
     InvalidChatRequest,
     LLMGatewayError,
+    ProviderSettingsError,
     SpendLimitExceeded,
     UsageStoreError,
 )
+from core.providers.settings import (
+    ProviderSettings,
+    list_provider_settings,
+    remove_key,
+    save_key,
+)
 from core.usage import ChatReply, ChatStreamEvent
 
-app = FastAPI(title="AI Gateway")
+_gateway_router = APIRouter()
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -76,7 +85,6 @@ def _error_body(code: str, message: str) -> dict[str, dict[str, str]]:
     return {"error": {"code": code, "message": message}}
 
 
-@app.exception_handler(RequestValidationError)
 async def _invalid_body(_request: Request, exc: RequestValidationError) -> JSONResponse:
     """Describe the first validation error without returning the submitted content."""
     error = exc.errors()[0]
@@ -89,6 +97,7 @@ _ERROR_RESPONSES = {
     InvalidChatRequest: (400, "invalid_request"),
     SpendLimitExceeded: (429, "spend_limit_exceeded"),
     UsageStoreError: (503, "usage_unavailable"),
+    ProviderSettingsError: (503, "provider_settings_unavailable"),
 }
 
 
@@ -105,7 +114,6 @@ def _gateway_error(exc: LLMGatewayError) -> tuple[int, dict]:
     return status, _error_body(code, str(exc))
 
 
-@app.exception_handler(LLMGatewayError)
 async def _gateway_failure(_request: Request, exc: LLMGatewayError) -> JSONResponse:
     """Translate gateway failures at the HTTP boundary for every endpoint."""
     status, body = _gateway_error(exc)
@@ -145,7 +153,7 @@ def _sse_frame(name: str, data: dict) -> str:
     return f"event: {name}\ndata: {json.dumps(data)}\n\n"
 
 
-@app.post(
+@_gateway_router.post(
     "/chat",
     dependencies=[Depends(_require_gateway_token)],
     response_model=ChatReply,
@@ -155,7 +163,7 @@ def _sse_frame(name: str, data: dict) -> str:
         401: {"description": "A valid gateway bearer token is required."},
         429: {"description": "Daily gateway spend limit reached."},
         502: {"description": "Upstream request failed."},
-        503: {"description": "Usage accounting is unavailable."},
+        503: {"description": "Usage accounting or provider settings are unavailable."},
     },
 )
 def chat(
@@ -168,7 +176,7 @@ def chat(
     return ChatEventResponse(result)
 
 
-@app.get(
+@_gateway_router.get(
     "/usage",
     dependencies=[Depends(_require_gateway_token)],
     responses={
@@ -179,3 +187,77 @@ def chat(
 def get_usage() -> dict:
     """Return the shared UTC day's usage and budget."""
     return usage_today()
+
+
+_provider_settings_router = APIRouter(
+    prefix="/api/providers",
+    dependencies=[Depends(_require_gateway_token)],
+    responses={
+        401: {"description": "A valid gateway bearer token is required."},
+        503: {"description": "Provider settings are unavailable."},
+    },
+)
+ProviderId = Literal["openai", "anthropic", "gemini"]
+
+
+class ProviderKey(BaseModel):
+    """Accept a credential for storage without including it in responses."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    api_key: SecretStr = Field(min_length=1, max_length=512)
+
+
+@_provider_settings_router.get("")
+def list_providers(response: Response) -> list[ProviderSettings]:
+    """Return the current routes and the source of each credential."""
+    response.headers["Cache-Control"] = "no-store"
+    return list_provider_settings()
+
+
+@_provider_settings_router.put("/{provider}/key", status_code=204)
+def set_provider_key(provider: ProviderId, body: ProviderKey) -> None:
+    """Save an API key that subsequent gateway requests can use."""
+    key = body.api_key.get_secret_value().strip()
+    if not re.fullmatch(r"[!-~]+", key):
+        raise InvalidChatRequest("Enter an API key without whitespace.")
+    save_key(provider, key)
+
+
+@_provider_settings_router.delete("/{provider}/key", status_code=204)
+def clear_provider_key(provider: ProviderId) -> None:
+    """Clear the saved override and let the environment key take effect."""
+    remove_key(provider)
+
+
+def _create_gateway_api() -> FastAPI:
+    """Share inference routes and exception handling between API deployments."""
+    gateway = FastAPI(
+        title="AI Gateway",
+        exception_handlers={
+            RequestValidationError: _invalid_body,
+            LLMGatewayError: _gateway_failure,
+        },
+    )
+    gateway.include_router(_gateway_router)
+    return gateway
+
+
+def _create_backend_api() -> FastAPI:
+    """Configure the standalone FastAPI backend and its browser clients."""
+    gateway = _create_gateway_api()
+    gateway.include_router(_provider_settings_router)
+    origins = ["http://127.0.0.1:3000", "http://localhost:3000"]
+    if origin := os.getenv("GATEWAY_DASHBOARD_ORIGIN", "").strip().rstrip("/"):
+        origins.append(origin)
+    gateway.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    return gateway
+
+
+app = _create_backend_api()
+worker_app = _create_gateway_api()

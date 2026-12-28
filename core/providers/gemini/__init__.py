@@ -1,10 +1,10 @@
-import os
 from collections.abc import Generator
 from functools import partial
 
 import constants
 from core.errors import LLMGatewayError
 from core.providers.http import post_json
+from core.providers.settings import get_api_key
 from core.providers.sse import stream_text_deltas, text_part
 from core.usage import TokenUsage, split_input_tokens, token_counts, usage_object
 
@@ -36,7 +36,7 @@ def stream_text(model, messages, max_tokens, *, usage: TokenUsage) -> Generator[
 
 def _request_headers():
     """Keep interaction authentication and revision consistent in both modes."""
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = get_api_key(constants.GEMINI)
     if not api_key:
         raise LLMGatewayError("Missing GEMINI_API_KEY.")
     return {"x-goog-api-key": api_key, "Api-Revision": constants.GEMINI_API_REVISION}

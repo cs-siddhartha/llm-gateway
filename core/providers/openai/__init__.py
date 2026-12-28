@@ -1,10 +1,10 @@
-import os
 from collections.abc import Generator
 from functools import partial
 
 import constants
 from core.errors import LLMGatewayError
 from core.providers.http import post_json
+from core.providers.settings import get_api_key
 from core.providers.sse import stream_text_deltas
 from core.usage import TokenUsage, split_input_tokens, token_counts, usage_object
 
@@ -44,7 +44,7 @@ def stream_text(model, messages, max_tokens, *, usage: TokenUsage) -> Generator[
 
 def _request_headers():
     """Require an OpenAI key before sending either kind of request."""
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = get_api_key(constants.OPENAI)
     if not api_key:
         raise LLMGatewayError("Missing OPENAI_API_KEY.")
     return {"Authorization": f"Bearer {api_key}"}

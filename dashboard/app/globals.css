@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+}
+
+:root {
+  --background: #f4f6f8;
+  --foreground: #202832;
+  --card: #fbfcfd;
+  --primary: #315ba8;
+  --primary-foreground: #f9fbff;
+  --muted: #e9edf2;
+  --muted-foreground: #526174;
+  --accent: #e2ebf9;
+  --accent-foreground: #244888;
+  --destructive: #a6293c;
+  --border: #dbe2ea;
+  --input: #b5c1cf;
+  --ring: #4a70b5;
+  --success: #23664c;
+}
+
+.dark {
+  --background: #171a20;
+  --foreground: #e8edf4;
+  --card: #20242c;
+  --primary: #9bbdff;
+  --primary-foreground: #172641;
+  --muted: #292f3a;
+  --muted-foreground: #adb9cb;
+  --accent: #293c59;
+  --accent-foreground: #c4d8ff;
+  --destructive: #f58d9e;
+  --border: #343e4c;
+  --input: #536276;
+  --ring: #9dbdff;
+  --success: #94d6b8;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    font-size: 95%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  @media (pointer: coarse) {
+    button,
+    a {
+      min-block-size: 44px;
+    }
+
+    button {
+      min-inline-size: 44px;
+    }
+
+    input {
+      min-block-size: 44px;
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer components {
+  .section-caption {
+    @apply text-xs font-bold uppercase tracking-wider text-muted-foreground;
+  }
+
+  .status-good {
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    border-color: color-mix(in srgb, var(--success) 28%, transparent);
+  }
+
+  .status-error {
+    color: var(--destructive);
+    background: color-mix(in srgb, var(--destructive) 10%, transparent);
+    border-color: color-mix(in srgb, var(--destructive) 28%, transparent);
+  }
+}
