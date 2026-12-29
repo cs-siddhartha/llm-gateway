@@ -17,12 +17,19 @@ def _error_body(code: str, message: str) -> dict[str, dict[str, str]]:
     return {"error": {"code": code, "message": message}}
 
 
-async def _invalid_body(_request: Request, exc: RequestValidationError) -> JSONResponse:
+def validation_error_detail(exc: RequestValidationError) -> tuple[str, str]:
     """Describe the first validation error without returning the submitted content."""
     error = exc.errors()[0]
     field = ".".join(map(str, error["loc"]))
-    message = f"{field}: {error['msg']}"
-    return JSONResponse(_error_body("invalid_request", message), status_code=400)
+    return field, error["msg"]
+
+
+async def _invalid_body(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return invalid requests in the native gateway error format."""
+    field, message = validation_error_detail(exc)
+    return JSONResponse(
+        _error_body("invalid_request", f"{field}: {message}"), status_code=400
+    )
 
 
 _ERROR_RESPONSES = {

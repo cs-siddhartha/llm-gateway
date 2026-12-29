@@ -1,7 +1,7 @@
 """Server-sent event responses for chat streams."""
 
 import json
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from itertools import chain
 
 from fastapi.responses import StreamingResponse
@@ -12,14 +12,29 @@ from app.errors import LLMGatewayError
 from app.usage import ChatStreamEvent
 
 
+def _gateway_frames(events: Iterator[ChatStreamEvent]) -> Iterator[str]:
+    """Serialize native chat events and report failures after headers."""
+    try:
+        for event in events:
+            yield sse_frame(event, name=event["type"])
+    except LLMGatewayError as exc:
+        _, body = gateway_error(exc)
+        yield sse_frame(body, name="error")
+
+
 class ChatEventResponse(StreamingResponse):
     """Start the gateway stream before headers and close it when the response ends."""
 
-    def __init__(self, events: Generator[ChatStreamEvent]):
+    def __init__(
+        self,
+        events: Generator[ChatStreamEvent],
+        *,
+        frames: Callable[[Iterator[ChatStreamEvent]], Iterable[str]] = _gateway_frames,
+    ):
         self._events = events
         first_event = next(events)
         super().__init__(
-            self._frames(first_event),
+            frames(chain((first_event,), events)),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache"},
         )
@@ -31,15 +46,8 @@ class ChatEventResponse(StreamingResponse):
         finally:
             self._events.close()
 
-    def _frames(self, first_event: ChatStreamEvent) -> Generator[str]:
-        """Serialize gateway events and report failures that occur after headers."""
-        try:
-            for event in chain((first_event,), self._events):
-                yield _sse_frame(event["type"], event)
-        except LLMGatewayError as exc:
-            _, body = gateway_error(exc)
-            yield _sse_frame("error", body)
 
-
-def _sse_frame(name: str, data: dict) -> str:
-    return f"event: {name}\ndata: {json.dumps(data)}\n\n"
+def sse_frame(data: dict, *, name: str | None = None) -> str:
+    """Encode a JSON SSE frame, optionally with a named event."""
+    event = f"event: {name}\n" if name is not None else ""
+    return f"{event}data: {json.dumps(data)}\n\n"

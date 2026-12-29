@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import EXCEPTION_HANDLERS
-from app.api.routers import chat, usage
+from app.api.routers import anthropic, chat, gemini, openai, usage
 from app.config import dashboard_origin
 
 
@@ -13,6 +13,10 @@ def create_gateway_app() -> FastAPI:
     app = FastAPI(title="AI Gateway", exception_handlers=EXCEPTION_HANDLERS)
     app.include_router(chat.router)
     app.include_router(usage.router)
+    app.include_router(openai.router)
+    app.include_router(anthropic.router)
+    app.include_router(gemini.router, prefix="/v1")
+    app.include_router(gemini.router, prefix="/v1beta")
     return app
 
 
