@@ -1,0 +1,34 @@
+---
+title: Cloudflare Worker
+description: Run the Worker locally with D1 and configure its runtime bindings.
+---
+
+The Worker serves inference and `GET /usage` with the same request formats as the standalone backend. Use Worker secrets for provider keys. The provider settings API used by the dashboard is available on the standalone backend.
+
+## Local development
+
+From the repository root, create a local secret file and set a provider key. This example uses Gemini.
+
+```dotenv title=".dev.vars"
+GATEWAY_AUTH_TOKEN=replace-with-your-local-token
+GEMINI_API_KEY=replace-with-your-provider-key
+```
+
+Apply the ledger schema to the local D1 database before starting the Worker. Use the URL printed by Wrangler as `GATEWAY_API_URL`.
+
+```bash
+npx wrangler d1 migrations apply USAGE_DB --local
+npx wrangler dev
+```
+
+## Remote configuration
+
+In `wrangler.toml`, point the `USAGE_DB` binding at the D1 database for your Worker. Set `GATEWAY_AUTH_TOKEN` and the provider keys used by your routes as Worker secrets. Set `GATEWAY_DAILY_BUDGET_USD` as a Worker variable if you need a spending limit.
+
+Apply migrations to the remote database before serving traffic.
+
+```bash
+npx wrangler d1 migrations apply USAGE_DB --remote
+```
+
+After deploying the Worker, call [`GET /usage`](/docs/usage#daily-totals) with its gateway token to verify the D1 binding and ledger schema.

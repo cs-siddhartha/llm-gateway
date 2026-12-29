@@ -1,0 +1,38 @@
+---
+title: Usage and budgets
+description: Read recorded usage, set a UTC daily budget, and understand how upstream attempts are priced.
+---
+
+## Daily totals
+
+```bash
+curl --fail-with-body "$GATEWAY_API_URL/usage" \
+  -H "Authorization: Bearer $GATEWAY_AUTH_TOKEN"
+```
+
+`GET /usage` reports totals across all clients, providers, and API formats that share the ledger. The day is assigned when each upstream attempt starts.
+
+| Field | Meaning |
+| --- | --- |
+| `date`, `resets_at` | Current UTC date and the next UTC midnight. |
+| `budget_usd` | Configured daily limit, or `null` when unset. |
+| `spend_usd` | Sum of priced attempts started today. |
+| `remaining_usd` | Budget minus recorded spend, floored at zero. `null` when the budget is unset. |
+| `tokens` | Sum of the token counts recorded for today's attempts. |
+| `attempts` | Number of upstream attempts admitted today, including fallbacks and failures. Cache hits add no attempt. |
+| `unpriced_attempts` | Settled attempts for which a cost could not be computed. |
+| `unsettled_attempts` | Admitted attempts with no final accounting record yet. |
+
+## Daily spend limit
+
+Set `GATEWAY_DAILY_BUDGET_USD` to a nonnegative USD amount with up to nine decimal places. An empty value leaves the limit disabled. A zero budget blocks all new upstream attempts.
+
+Before each upstream call, the gateway compares recorded spend with the limit. At or above the limit, it rejects new work with HTTP 429 and the native error code `spend_limit_exceeded`. Eligible buffered [cache hits](/docs/routing#buffered-reply-cache) can still be served.
+
+The gateway prices attempts after they finish. In-flight work can put the ledger over budget, and unpriced attempts do not contribute to recorded spend. Use the provider's own billing controls when you need a provider-enforced cap.
+
+## Pricing and persistence
+
+The gateway estimates costs from its versioned rate table and provider-reported counts. It can distinguish input, cached input, cache writes, output, and reasoning tokens when the provider supplies them. A model missing from the rate table is rejected with HTTP 400 when a budget is enabled. Missing usage or an unrecognized token category can leave a settled attempt unpriced.
+
+The standalone gateway records attempts in SQLite at `.gateway-usage.sqlite3` by default. The Worker writes to its `USAGE_DB` D1 binding. Both runtimes store attempt metadata and counts, while the buffered reply cache holds conversation keys and replies in memory.

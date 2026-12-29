@@ -1,0 +1,42 @@
+---
+title: Model routing and fallback
+description: Choose an alias, pin a provider model, and understand when the gateway can try a backup.
+---
+
+## Built-in aliases
+
+| Alias | Provider | Upstream model ID | Default backup |
+| --- | --- | --- | --- |
+| `fast` | OpenAI | `gpt-6-luna` | `gemini` |
+| `anthropic` | Anthropic | `claude-haiku-5-5` | None |
+| `gemini` | Gemini | `gemini-4-hydrogen` | None |
+
+In `POST /chat`, send a model alias by itself or pass an explicit `provider` and upstream `model`. Explicit targets have no default backup. On the OpenAI-compatible endpoint, use `provider/model-id` to select an explicit target.
+
+## Backup order
+
+The gateway tries the primary target first. On an upstream HTTP 429 or 503 it tries the next resolved backup, if one exists. A missing key, a timeout, or a gateway spend limit ends upstream routing. Configure keys for both providers when relying on the default `fast` → `gemini` route.
+
+Set `fallbacks` on the native request to replace the default backup list. List backup aliases in the order to try them. Use `[]` when the request must stay on its primary target.
+
+```bash
+curl --fail-with-body "$GATEWAY_API_URL/chat" \
+  -H "Authorization: Bearer $GATEWAY_AUTH_TOKEN" \
+  --json '{
+    "model": "anthropic",
+    "fallbacks": ["gemini"],
+    "messages": [{"role": "user", "content": "Say hello."}]
+  }'
+```
+
+The native reply reports the provider and model that served it. SDK-shaped responses report the serving model in the protocol's model field.
+
+## Streaming boundary
+
+The gateway reads the first stream event before sending HTTP headers. Eligible failures during this opening phase can still trigger fallback. After an event has been selected, the stream stays with that provider. A later gateway failure appears as an in-stream error without the normal completion marker.
+
+## Buffered reply cache
+
+The gateway can reuse successful buffered text replies for up to five minutes. Its in-memory cache holds up to 100 entries per process or Worker isolate. The key includes provider, upstream model, conversation messages, and output token limit.
+
+A cache hit avoids both the provider call and a new ledger attempt. If the daily budget blocks the primary call, the gateway checks its routed targets for an eligible cached reply. Use `cache: false` on `/chat` to force an upstream attempt. Streams always use the upstream path.

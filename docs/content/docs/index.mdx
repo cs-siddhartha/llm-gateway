@@ -1,0 +1,52 @@
+---
+title: Quickstart
+description: Run AI Gateway locally and send your first text request.
+---
+
+AI Gateway serves text chat through OpenAI, Anthropic, and Gemini. Use the gateway's `/chat` endpoint or connect an existing provider SDK to the same gateway.
+
+## Start the gateway
+
+From the repository root, copy the environment template. You'll need Python 3.14 or later, [uv](https://docs.astral.sh/uv/), and an API key for at least one provider.
+
+```bash
+cp .env.example .env
+```
+
+Set the listener, a gateway token of your choice, and a provider key. This example uses Gemini.
+
+```dotenv title=".env"
+GATEWAY_HOST=127.0.0.1
+GATEWAY_PORT=8000
+GATEWAY_AUTH_TOKEN=replace-with-your-local-token
+GEMINI_API_KEY=replace-with-your-provider-key
+```
+
+```bash
+uv sync
+uv run main.py
+```
+
+## Send a message
+
+From a second terminal, set the base URL and use the same gateway token. If you configured OpenAI or Anthropic, use `fast` or `anthropic` for `model`.
+
+```bash
+export GATEWAY_API_URL=http://127.0.0.1:8000
+export GATEWAY_AUTH_TOKEN=replace-with-your-local-token
+
+curl --fail-with-body "$GATEWAY_API_URL/chat" \
+  -H "Authorization: Bearer $GATEWAY_AUTH_TOKEN" \
+  --json '{
+    "model": "gemini",
+    "messages": [{"role": "user", "content": "Explain an API in one sentence."}]
+  }'
+```
+
+The reply includes `text`, the serving `provider` and `model`, and usage and cost fields. Open the running gateway at `http://127.0.0.1:8000/docs` for its interactive FastAPI reference.
+
+<Cards>
+  <Card title="Connect an SDK" href="/docs/sdk-clients" description="Point an OpenAI, Anthropic, or Google Gen AI client at the gateway." />
+  <Card title="Route requests" href="/docs/routing" description="Choose between model aliases, explicit targets, and ordered fallbacks." />
+  <Card title="Track usage and spend" href="/docs/usage" description="Read UTC totals and configure a daily spend limit." />
+</Cards>

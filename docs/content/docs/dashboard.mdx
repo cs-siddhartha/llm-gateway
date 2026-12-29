@@ -1,0 +1,49 @@
+---
+title: Provider dashboard
+description: View and change provider credentials for the standalone backend.
+---
+
+Run the [standalone gateway](/docs) before opening the dashboard. The dashboard reads provider status and sends credential changes to the standalone provider settings API.
+
+## Local setup
+
+Add the browser origin to the gateway's settings and restart the backend.
+
+```dotenv title=".env"
+GATEWAY_DASHBOARD_ORIGIN=http://localhost:3000
+```
+
+Set the backend origin in the dashboard's environment.
+
+```dotenv title="dashboard/.env.local"
+NEXT_PUBLIC_GATEWAY_API_URL=http://127.0.0.1:8000
+```
+
+From the repository root, start the dashboard and open `http://localhost:3000`.
+
+```bash
+npm --prefix dashboard ci
+npm --prefix dashboard run dev -- --hostname localhost --port 3000
+```
+
+## Provider settings
+
+Enter the gateway token to unlock provider settings. Choose OpenAI, Anthropic, or Gemini to see its alias, upstream model, endpoint, timeout, and credential source. Saving or clearing a key affects subsequent upstream attempts. Provider status responses expose the credential source without returning the key itself.
+
+Use **Send test request** to check the selected provider. The test bypasses the reply cache and disables backups so the result reflects that provider. The upstream attempt is recorded in the usage ledger.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/providers` | List provider routes and credential sources. |
+| `PUT /api/providers/{provider}/key` | Save or replace an override using a JSON body with `api_key`. Returns HTTP 204. |
+| `DELETE /api/providers/{provider}/key` | Clear an override. Returns HTTP 204. |
+
+These routes use bearer authentication. Provider IDs are `openai`, `anthropic`, and `gemini`.
+
+## Dashboard build
+
+```bash
+npm --prefix dashboard run build
+```
+
+The dashboard exports to `dashboard/out/`. Set `GATEWAY_DASHBOARD_ORIGIN` to the origin that serves the exported dashboard, and rebuild if you change `NEXT_PUBLIC_GATEWAY_API_URL`.

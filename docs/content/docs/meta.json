@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "index",
+    "---Clients---",
+    "sdk-clients",
+    "chat-api",
+    "---Gateway behavior---",
+    "routing",
+    "usage",
+    "architecture",
+    "---Operations---",
+    "configuration",
+    "dashboard",
+    "cloudflare-worker",
+    "troubleshooting"
+  ]
+}

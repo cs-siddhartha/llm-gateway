@@ -1,0 +1,10 @@
+@import '@fontsource/m-plus-rounded-1c/latin-300.css';
+@import '@fontsource/m-plus-rounded-1c/latin-400.css';
+@import '@fontsource/m-plus-rounded-1c/latin-500.css';
+@import '@fontsource/m-plus-rounded-1c/latin-700.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+
+@theme {
+  --font-sans: 'M PLUS Rounded 1c', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'M PLUS Rounded 1c', monospace;
+}

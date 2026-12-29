@@ -1,0 +1,59 @@
+---
+title: Chat API
+description: Use the native chat endpoint for text replies, server-sent events, and per-request routing options.
+---
+
+Send `POST /chat` with `Authorization: Bearer $GATEWAY_AUTH_TOKEN` and a JSON body.
+
+## Request fields
+
+| Field | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `model` | String | Required | An alias, or an upstream model ID when `provider` is supplied. |
+| `messages` | Array | Required | At least one turn with a `role` of `system`, `user`, or `assistant` and a string `content`. |
+| `provider` | String or null | `null` | Explicit provider ID. Use `openai`, `anthropic`, or `gemini`. |
+| `max_tokens` | Positive integer | `300` | Output token limit passed to the provider. |
+| `fallbacks` | String array or null | `null` | Override the default backup aliases. An empty array disables backups. |
+| `cache` | Boolean | `true` | Enable reuse of buffered replies. |
+| `stream` | Boolean | `false` | Return server-sent events. |
+
+## Buffered replies
+
+The following illustrates a successful response. Usage categories and costs depend on the serving provider and its reported counts.
+
+```json title="Response"
+{
+  "provider": "gemini",
+  "model": "gemini-4-hydrogen",
+  "text": "An API lets one program request data or actions from another.",
+  "usage": {"input_tokens": 9, "output_tokens": 12},
+  "cost_usd": 0.0001035,
+  "cache_hit": false
+}
+```
+
+`text` may be `null` if the provider returns no text. `usage` is `null` when counts are unavailable or a cached reply is served. `cost_usd` is `null` when the gateway cannot price an upstream attempt.
+
+## Streaming replies
+
+```bash
+curl --fail-with-body --no-buffer "$GATEWAY_API_URL/chat" \
+  -H "Authorization: Bearer $GATEWAY_AUTH_TOKEN" \
+  --json '{
+    "model": "gemini",
+    "messages": [{"role": "user", "content": "Say hello."}],
+    "stream": true
+  }'
+```
+
+| SSE event | Payload |
+| --- | --- |
+| `text_delta` | `type`, `provider`, `model`, and the next text fragment in `text`. Append the fragments in arrival order. |
+| `done` | `type`, `provider`, `model`, an empty `text`, and the final `usage`, `cost_usd`, and `cache_hit` fields. |
+| `error` | An `error` object with `code` and `message` if a gateway failure happens after the response starts. |
+
+Treat `done` as successful completion. Failures before the stream starts use an HTTP error response. See [routing](/docs/routing) for where fallback can occur.
+
+## HTTP reference
+
+The running gateway serves Swagger UI at `/docs` and its generated OpenAPI schema at `/openapi.json`. For protocol-specific paths and request formats, see [SDK clients](/docs/sdk-clients).

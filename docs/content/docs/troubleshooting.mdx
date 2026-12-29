@@ -1,0 +1,26 @@
+---
+title: Troubleshooting
+description: Diagnose gateway HTTP errors, incomplete streams, and dashboard connection failures.
+---
+
+## HTTP errors
+
+| Status | What to check |
+| --- | --- |
+| 400 | Check the text request fields and model identifier. With a daily budget, explicit model IDs also need a gateway price entry. |
+| 401 | Set `GATEWAY_AUTH_TOKEN` on the server and pass the same value in the header required by your endpoint. See [SDK clients](/docs/sdk-clients). |
+| 429 | A `spend_limit_exceeded` response indicates that the recorded UTC daily spend reached the limit. Check [daily totals](/docs/usage#daily-totals) and the next reset time. |
+| 502 | Check the provider key, model ID, and upstream error message. The gateway may return 502 after an upstream 429 or 503 if no backup succeeds. |
+| 503 | Check the local SQLite file and its directory permissions, or the Worker D1 binding and migrations. Verify that `GATEWAY_DAILY_BUDGET_USD` is valid. When the provider settings store is unavailable, check access to `.gateway-providers.sqlite3`. |
+
+The native Chat API uses `error.code` and `error.message` for gateway errors. Bearer authentication failures use a `detail` field. SDK-compatible endpoints use the corresponding provider-shaped error envelope.
+
+## Incomplete streams
+
+Use a streaming HTTP client and inspect events as they arrive. With curl, include `--no-buffer`. If you receive an error event or the connection closes without the [completion event](/docs/chat-api#streaming-replies), treat the accumulated text as a partial response.
+
+## Dashboard connection
+
+Verify that `NEXT_PUBLIC_GATEWAY_API_URL` points to the standalone backend and that `GATEWAY_DASHBOARD_ORIGIN` matches the browser's origin exactly. `localhost` and `127.0.0.1` are different origins. Restart the backend and restart or rebuild the dashboard after changing these settings.
+
+If the dashboard opens but a test call fails, check which alias and provider model the selected provider uses. For an equivalent check from the terminal, send [`POST /chat`](/docs/chat-api) with `cache: false` and `fallbacks: []`.

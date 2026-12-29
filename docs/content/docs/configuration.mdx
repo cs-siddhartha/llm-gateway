@@ -1,0 +1,26 @@
+---
+title: Configuration
+description: Look up environment variables, credentials, and storage settings for each runtime.
+---
+
+The standalone backend reads process environment variables and the repository-root `.env` file. Process variables take precedence. Restart it after editing environment settings. For Cloudflare, use Worker secrets or bindings as described in [Cloudflare Worker](/docs/cloudflare-worker).
+
+| Setting | Scope | Purpose |
+| --- | --- | --- |
+| `GATEWAY_AUTH_TOKEN` | API and Worker | Shared client credential. A blank token causes protected routes to reject requests. |
+| `OPENAI_API_KEY` | API and Worker | Upstream credential for the OpenAI adapter and `fast` alias. |
+| `ANTHROPIC_API_KEY` | API and Worker | Upstream credential for the Anthropic adapter and `anthropic` alias. |
+| `GEMINI_API_KEY` | API and Worker | Upstream credential for the Gemini adapter and `gemini` alias. |
+| `GATEWAY_HOST` | Standalone listener | Bind address for `uv run main.py`. |
+| `GATEWAY_PORT` | Standalone listener | Bind port for `uv run main.py`. |
+| `GATEWAY_DASHBOARD_ORIGIN` | Standalone API | Exact dashboard origin to allow through CORS, including scheme and port. Blank leaves CORS middleware disabled. |
+| `GATEWAY_USAGE_DB` | Standalone API | SQLite usage ledger path. Defaults to `.gateway-usage.sqlite3` in the repository root when unset or blank. |
+| `GATEWAY_DAILY_BUDGET_USD` | API and Worker | Shared spend limit for the current UTC day. Blank disables the limit. |
+| `USAGE_DB` | Worker | D1 database binding for usage accounting. |
+| `NEXT_PUBLIC_GATEWAY_API_URL` | Dashboard | Public gateway origin used by the browser. Set it before starting or building the dashboard. |
+
+## Credentials
+
+Give API callers the gateway token. The backend supplies upstream credentials when invoking providers. Keep provider keys in the backend environment, Worker secrets, or the standalone dashboard's saved provider settings.
+
+The standalone backend uses saved provider keys before environment keys. Saved overrides are stored as plaintext in `.gateway-providers.sqlite3`, which the backend restricts to owner-only file access. Clearing an override makes the corresponding environment key active again if one is configured.

@@ -1,0 +1,42 @@
+---
+title: Request lifecycle
+description: Follow a request from the HTTP adapter through routing, storage, inference, and reply formatting.
+---
+
+## HTTP and protocol adapters
+
+FastAPI validates the gateway credential and request body. Native chat, OpenAI Chat Completions, Anthropic Messages, and Gemini GenerateContent normalize text turns into the shared gateway format. The route selects the output protocol and hands off inference to the same chat service.
+
+## Target selection and accounting
+
+1. The chat service resolves the primary model and any backups. For buffered requests, it checks the cache for the current target.
+2. An upstream attempt opens a usage ledger row after checking the day's recorded spend. The provider adapter resolves its key, sends the HTTP request, and extracts text and token counts.
+3. The gateway settles the attempt using its versioned pricing table. If the failure is eligible for fallback, it can start a separate attempt on the next target.
+4. The HTTP adapter serializes a JSON reply or sends server-sent events. When a streaming client disconnects, the gateway closes the upstream stream and runs attempt settlement with the counts collected so far.
+
+See [routing](/docs/routing) for the stream and cache boundaries, and [usage and budgets](/docs/usage) for what the ledger records.
+
+## Runtime boundaries
+
+| Runtime | HTTP entry point | Provider keys | Usage storage |
+| --- | --- | --- | --- |
+| Standalone backend | `main.py` | Local saved overrides, then environment keys | SQLite |
+| Cloudflare Worker | `worker.py` | Worker secrets or bindings | D1 |
+
+The standalone entry point also registers the provider settings routes used by the dashboard. The docs site is a separate static application and can be served without either gateway runtime.
+
+## Calling from Python
+
+Within the repository's Python environment, use the shared chat service directly when no HTTP client is needed. It uses the same configuration, routing, credentials, and ledger as HTTP chat.
+
+```python
+from app.services.chat.gateway import chat
+
+reply = chat(
+    model="gemini",
+    messages=[{"role": "user", "content": "Say hello."}],
+)
+print(reply["text"])
+```
+
+With `stream=True`, iterate over the returned generator and read each event's `type`. Close the generator if you stop consuming it before completion. Gateway failures raise `app.errors.LLMGatewayError` or one of its subclasses.

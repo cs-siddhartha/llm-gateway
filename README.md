@@ -4,6 +4,8 @@
 
 Text chat through OpenAI, Anthropic, and Gemini.
 
+See the [documentation site](docs/README.md) for setup, SDK examples, and gateway behavior.
+
 ## Backend
 
 Copy [.env.example](.env.example) to `.env`. Set `GATEWAY_HOST`, `GATEWAY_PORT`, `GATEWAY_AUTH_TOKEN`, and one provider key.
